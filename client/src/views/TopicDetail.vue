@@ -18,20 +18,25 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiGet } from '@/utils/request'
+import { setPageTitle } from '@/utils/pageTitle'
 import PosterCard from '@/components/media/PosterCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 
 const route = useRoute()
 const topic = ref<Record<string, any>>({})
 
-onMounted(() => {
-  ApiGet('/topic/detail', { id: route.params.id }).then((resp: any) => {
-    if (resp?.code === 0) topic.value = resp.data || {}
+watch(() => route.params.id, (id) => {
+  if (!id) return
+  topic.value = {}
+  ApiGet('/topic/detail', { id }).then((resp: any) => {
+    if (route.params.id !== id || resp?.code !== 0) return
+    topic.value = resp.data || {}
+    if (topic.value.name) setPageTitle(topic.value.name)
   })
-})
+}, { immediate: true })
 </script>
 
 <style scoped>

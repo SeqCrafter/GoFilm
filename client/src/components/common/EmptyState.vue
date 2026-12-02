@@ -22,7 +22,8 @@ withDefaults(defineProps<{ text?: string }>(), {
   flex-direction: column;
   align-items: center;
   gap: 1rem;
-  padding: 3.5rem 1rem;
+  padding: clamp(2.5rem, 6vw, 4rem) 1rem;
+  text-align: center;
 }
 
 .empty__art {
@@ -54,6 +55,6 @@ withDefaults(defineProps<{ text?: string }>(), {
 
 .empty__text {
   font-size: 14px;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
 }
 </style>

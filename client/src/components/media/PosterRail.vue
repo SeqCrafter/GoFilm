@@ -42,19 +42,61 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <style scoped>
 .rail { position: relative; }
-.rail__track { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 0 8px; scrollbar-width: none; }
+
+.rail__track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 5px 0 8px;
+  scrollbar-width: none;
+}
+
 .rail__track::-webkit-scrollbar { display: none; }
-.rail__item { flex: 0 0 var(--poster-width, calc((100% - 80px) / 6)); min-width: 0; scroll-snap-align: start; }
-.rail__nav { position: absolute; top: 38%; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-full); color: var(--fg); background: var(--bg-elevated); border: 1px solid var(--line); box-shadow: var(--shadow-md); opacity: 0; transition: opacity .2s var(--ease), color .2s var(--ease); }
-.rail__nav--prev { left: -12px; }
-.rail__nav--next { right: -12px; }
-.rail:hover .rail__nav:not(:disabled), .rail:focus-within .rail__nav:not(:disabled) { opacity: 1; }
+
+.rail__item {
+  flex: 0 0 var(--poster-width, calc((100% - 84px) / 7));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.rail__item :deep(a:focus-visible) { outline-offset: -2px; }
+
+.rail__nav {
+  position: absolute;
+  top: 37%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-full);
+  color: var(--fg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+  transition: color .2s var(--ease), background-color .2s var(--ease);
+}
+
+.rail__nav--prev { left: 6px; }
+.rail__nav--next { right: 6px; }
 .rail__nav:disabled { visibility: hidden; }
-.rail__nav:hover { color: var(--accent); }
-@media (max-width: 1100px) { .rail__item { flex-basis: var(--poster-width, calc((100% - 48px) / 4)); } }
+.rail__nav:hover { color: var(--accent-strong); background: var(--surface); }
+
+@media (max-width: 1200px) {
+  .rail__item { flex-basis: var(--poster-width, calc((100% - 70px) / 6)); }
+}
+
+@media (max-width: 960px) {
+  .rail__item { flex-basis: var(--poster-width, calc((100% - 42px) / 4)); }
+}
+
 @media (max-width: 640px) {
   .rail__track { gap: 12px; }
-  .rail__item { flex-basis: var(--poster-width, calc((100% - 30px) / 2.5)); }
+  .rail__item { flex-basis: var(--poster-width, calc((100% - 24px) / 2.45)); }
+}
+
+@media (max-width: 640px) and (hover: none) {
   .rail__nav { display: none; }
 }
 </style>

@@ -7,11 +7,11 @@
     </nav>
 
     <header class="browse__head">
+      <span class="eyebrow browse__eyebrow" lang="en">Library</span>
       <h1 class="display-md browse__title">{{ title || '片库' }}</h1>
       <p v-if="activeCategoryName && activeCategoryName !== title" class="browse__sub">{{ activeCategoryName }}</p>
     </header>
 
-    <!-- 排序栏: 吸顶在固定顶栏下方 -->
     <div class="sortbar">
       <div class="sortbar__tabs">
         <button
@@ -108,6 +108,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiGet } from '@/utils/request'
+import { setPageTitle } from '@/utils/pageTitle'
 import PosterCard from '@/components/media/PosterCard.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -191,11 +192,13 @@ const goPage = (p: number) => {
 
 const load = () => {
   const pid = String(route.params.pid ?? 1)
+  const requestPath = route.fullPath
   const q = route.query
   for (const k of Object.keys(params)) {
     params[k] = String(q[k] ?? (k === 'Sort' ? 'update_stamp' : ''))
   }
   ApiGet('/filmClassifySearch', { Pid: pid, ...params, current: q.current ?? 1 }).then((resp: any) => {
+    if (route.fullPath !== requestPath) return
     loaded.value = true
     if (resp?.code !== 0) {
       list.value = []
@@ -205,6 +208,7 @@ const load = () => {
     }
     const data = resp.data || {}
     title.value = data.title?.name || ''
+    setPageTitle(title.value || '片库')
     searchMeta.value = data.search || {}
     list.value = data.list || []
     page.current = Number(data.page?.current ?? 1)
@@ -248,6 +252,10 @@ watch(() => route.fullPath, () => {
   margin: 1rem 0 1.25rem;
 }
 
+.browse__eyebrow {
+  flex-basis: 100%;
+}
+
 .browse__sub {
   font-size: 14px;
   color: var(--fg-subtle);
@@ -255,19 +263,20 @@ watch(() => route.fullPath, () => {
 
 /* 排序栏 */
 .sortbar {
-  position: sticky;
-  top: calc(var(--header-h) + .5rem);
-  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   min-height: 52px;
   margin-bottom: 1.25rem;
-  padding: .25rem;
-  border-radius: var(--r-md);
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
+  padding: .25rem .5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--shadow-md);
 }
 
 .sortbar__tabs {
@@ -307,18 +316,12 @@ watch(() => route.fullPath, () => {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--r-sm);
   color: var(--fg-subtle);
   transition: all .2s var(--ease);
 }
 
 .view-toggle button:hover {
   color: var(--fg);
-}
-
-.view-toggle button.is-active {
-  color: var(--accent-strong);
-  background: var(--surface-2);
 }
 
 .browse .chip {
@@ -342,6 +345,17 @@ watch(() => route.fullPath, () => {
   justify-content: center;
 }
 
+.sortbar__tabs .chip,
+.view-toggle button {
+  border-radius: var(--r-lg);
+}
+
+.sortbar__tabs .chip.is-active,
+.view-toggle button.is-active {
+  color: var(--accent-strong);
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+
 .filters__chips .chip {
   max-width: 100%;
   white-space: normal;
@@ -363,8 +377,8 @@ watch(() => route.fullPath, () => {
 
 .filters {
   position: sticky;
-  top: calc(var(--header-h) + 5rem);
-  max-height: calc(100vh - var(--header-h) - 6rem);
+  top: calc(var(--header-h) + .5rem);
+  max-height: calc(100vh - var(--header-h) - 1.5rem);
   overflow-y: auto;
   padding-right: .5rem;
   scrollbar-width: thin;
@@ -538,12 +552,9 @@ watch(() => route.fullPath, () => {
   }
 
   .sortbar {
-    position: static;
     flex-wrap: wrap;
     gap: .25rem;
     margin-bottom: .75rem;
-    padding: 0 0 .5rem;
-    border-radius: 0;
   }
 
   .sortbar__tabs {

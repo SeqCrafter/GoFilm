@@ -97,10 +97,7 @@ go run ./main.go
 
 ### 部署(使用 postgres)
 
-```bash
-# 在项目根目录一键启动应用 + postgres
-docker compose up -d
-```
+按 [项目根目录的部署说明](../README.md#项目部署) 配置 `.env`，再运行 `docker compose pull` 和 `docker compose up -d --wait`。
 
 也可以用环境变量指向已有的 postgres:
 
@@ -110,8 +107,7 @@ DB_DSN="postgres://gofilm:gofilm@127.0.0.1:5432/gofilm?sslmode=disable&TimeZone=
 go run ./main.go
 ```
 
-部署时由后端直接托管前端构建产物(`client/dist` → `STATIC_DIR`), 接口全部挂载在 `/api` 下,
-页面路由不会与接口冲突, 不再需要 nginx 反代.
+Compose 部署由 Caddy 托管前端并反代 `/api`。单独运行 Go 服务时，可通过 `STATIC_DIR` 指定要托管的前端构建目录。
 
 
 

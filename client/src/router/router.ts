@@ -1,6 +1,7 @@
 import {
     createRouter,
     createWebHistory,
+    type RouteRecordRaw,
 } from "vue-router";
 
 import Home from "../views/Home.vue";
@@ -33,31 +34,32 @@ const TopicManage = () => import("../views/manage/system/TopicManage.vue");
 const UserManage = () => import("../views/manage/user/UserManage.vue");
 const CommentManage = () => import("../views/manage/comment/CommentManage.vue");
 import { getToken, isAdmin } from "../utils/token";
+import { setPageTitle } from "../utils/pageTitle";
 
 // 管理后台独立地址, 与前台用户登录/注册分开
 export const ADMIN_BASE = "/admin";
 
-const routes = [
+const routes: RouteRecordRaw[] = [
     { path: "/", redirect: "/index" },
-    { path: "/index", component: Home },
-    { path: "/vod/detail", component: Detail },
-    { path: "/vod/play", component: Play },
-    { path: "/vod/type/:pid", component: Browse },
-    { path: "/search", component: Search },
-    { path: "/rank", component: Rank },
-    { path: "/topic", component: Topic },
-    { path: "/topic/:id", component: TopicDetail },
-    { path: "/me/history", component: UserMedia, meta: { requiresAuth: true } },
-    { path: "/me/favorites", component: UserMedia, meta: { requiresAuth: true } },
+    { path: "/index", component: Home, meta: { title: "首页" } },
+    { path: "/vod/detail", component: Detail, meta: { title: "影片详情" } },
+    { path: "/vod/play", component: Play, meta: { title: "在线播放" } },
+    { path: "/vod/type/:pid", component: Browse, meta: { title: "片库" } },
+    { path: "/search", component: Search, meta: { title: "搜索" } },
+    { path: "/rank", component: Rank, meta: { title: "热度排行榜" } },
+    { path: "/topic", component: Topic, meta: { title: "专题合集" } },
+    { path: "/topic/:id", component: TopicDetail, meta: { title: "专题详情" } },
+    { path: "/me/history", component: UserMedia, meta: { title: "观看记录", requiresAuth: true } },
+    { path: "/me/favorites", component: UserMedia, meta: { title: "我的收藏", requiresAuth: true } },
     // 兼容旧地址
     { path: "/filmDetail", redirect: (to: any) => ({ path: "/vod/detail", query: to.query }) },
     { path: "/filmClassify", redirect: (to: any) => ({ path: `/vod/type/${to.query.Pid ?? 1}`, query: to.query }) },
     { path: "/filmClassifySearch", redirect: (to: any) => ({ path: `/vod/type/${to.query.Pid ?? 1}`, query: to.query }) },
     // 前台用户登录 / 注册
-    { path: "/login", component: Login, meta: { bare: true } },
-    { path: "/register", component: Login, meta: { bare: true } },
+    { path: "/login", component: Login, meta: { title: "登录", bare: true } },
+    { path: "/register", component: Login, meta: { title: "注册", bare: true } },
     // 管理后台
-    { path: `${ADMIN_BASE}/login`, component: AdminLogin, meta: { bare: true } },
+    { path: `${ADMIN_BASE}/login`, component: AdminLogin, meta: { title: "管理后台登录", bare: true } },
     { path: "/manage/:rest(.*)*", redirect: (to: any) => ({ path: `${ADMIN_BASE}/${[].concat(to.params.rest || []).join("/")}`, query: to.query }) },
     {
         path: ADMIN_BASE,
@@ -65,25 +67,25 @@ const routes = [
         redirect: `${ADMIN_BASE}/index`,
         meta: { admin: true },
         children: [
-            { path: "index", component: ManageIndex },
-            { path: "plan", component: Roadmap },
-            { path: "collect/index", component: CollectManage },
-            { path: "collect/record", component: FailureRecord },
-            { path: "system/webSite", component: SiteConfig },
-            { path: "system/banners", component: Banners },
-            { path: "system/topic", component: TopicManage },
-            { path: "user", component: UserManage },
-            { path: "comments", component: CommentManage },
-            { path: "cron/index", component: CronManage },
-            { path: "file/upload", component: FileUpload },
-            { path: "film", component: Film },
-            { path: "film/class", component: FilmClass },
-            { path: "film/add", component: FilmAdd },
-            { path: "film/detail", component: ManageIndex },
-            { path: "file/gallery", component: FileUpload },
+            { path: "index", component: ManageIndex, meta: { title: "后台概览" } },
+            { path: "plan", component: Roadmap, meta: { title: "开发计划" } },
+            { path: "collect/index", component: CollectManage, meta: { title: "影视采集" } },
+            { path: "collect/record", component: FailureRecord, meta: { title: "失效记录" } },
+            { path: "system/webSite", component: SiteConfig, meta: { title: "站点配置" } },
+            { path: "system/banners", component: Banners, meta: { title: "海报管理" } },
+            { path: "system/topic", component: TopicManage, meta: { title: "专题管理" } },
+            { path: "user", component: UserManage, meta: { title: "用户管理" } },
+            { path: "comments", component: CommentManage, meta: { title: "评论管理" } },
+            { path: "cron/index", component: CronManage, meta: { title: "定时任务" } },
+            { path: "file/upload", component: FileUpload, meta: { title: "文件管理" } },
+            { path: "film", component: Film, meta: { title: "影视信息" } },
+            { path: "film/class", component: FilmClass, meta: { title: "影视分类" } },
+            { path: "film/add", component: FilmAdd, meta: { title: "添加影片" } },
+            { path: "film/detail", component: ManageIndex, meta: { title: "后台概览" } },
+            { path: "file/gallery", component: FileUpload, meta: { title: "文件管理" } },
         ]
     },
-    { path: `/:pathMatch(.*)*`, component: NotFound },
+    { path: `/:pathMatch(.*)*`, component: NotFound, meta: { title: "页面未找到" } },
 ];
 
 const router = createRouter({
@@ -108,6 +110,16 @@ router.beforeEach((to) => {
     // 已登录用户再访问前台登录/注册页时回到首页
     if ((to.path === "/login" || to.path === "/register") && getToken()) {
         return { path: String(to.query.redirect || "/") }
+    }
+});
+
+router.afterEach((to, from, failure) => {
+    if (failure) return;
+    if (to.path === "/search") {
+        const keyword = String(to.query.search ?? "").trim();
+        setPageTitle(keyword ? `搜索「${keyword}」` : "搜索");
+    } else if (to.path !== from.path || String(to.query.id ?? "") !== String(from.query.id ?? "")) {
+        setPageTitle(String(to.meta.title ?? ""));
     }
 });
 

@@ -1,17 +1,20 @@
 <template>
   <RouterLink class="poster-card" :to="{ path: '/vod/detail', query: { id: String(item.id) } }">
     <div class="poster-card__media">
+      <span v-if="imageStatus !== 'loaded'" class="poster-card__fallback" aria-hidden="true">
+        {{ (item.name || '未知').slice(0, 1) }}
+      </span>
       <img
-          v-if="!failed"
+          v-if="item.picture && imageStatus !== 'failed'"
+          :key="item.picture"
           class="poster-card__img"
+          :class="{ 'is-loaded': imageStatus === 'loaded' }"
           :src="item.picture"
-          :alt="item.name"
+          alt=""
           loading="lazy"
-          @error="failed = true"
+          @load="imageStatus = 'loaded'"
+          @error="imageStatus = 'failed'"
       />
-      <div v-else class="poster-card__fallback">
-        <span>{{ (item.name || '未知').slice(0, 1) }}</span>
-      </div>
 
       <span v-if="score > 0" class="badge badge--score">
         <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
@@ -21,7 +24,6 @@
         {{ score.toFixed(1) }}
       </span>
 
-      <span class="poster-card__shade"/>
       <span v-if="remarkText" class="badge badge--state">{{ remarkText }}</span>
     </div>
 
@@ -31,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   item: Record<string, any>
@@ -40,7 +42,8 @@ const props = defineProps<{
   showClass?: boolean
 }>()
 
-const failed = ref(false)
+const imageStatus = ref<'pending' | 'loaded' | 'failed'>('pending')
+watch(() => props.item.picture, () => { imageStatus.value = 'pending' })
 
 const score = computed(() => {
   const s = Number(props.item?.score ?? 0)
@@ -83,21 +86,30 @@ const metaText = computed(() => {
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   overflow: hidden;
   background: var(--surface-2);
-  transition: box-shadow .26s var(--ease), border-color .26s var(--ease);
+  box-shadow: inset 0 0 0 1px rgb(var(--shadow-color) / .08);
+  transition: box-shadow .26s var(--ease);
 }
 
-.poster-card:hover .poster-card__media {
-  box-shadow: 0 18px 36px -22px rgb(var(--shadow-color) / .8);
+.poster-card:hover .poster-card__media,
+.poster-card:focus-visible .poster-card__media {
+  box-shadow: inset 0 0 0 1px rgb(var(--glow-rgb) / .45), 0 18px 36px -22px rgb(var(--shadow-color) / .8);
 }
 
 .poster-card__img {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform .5s var(--ease);
+}
+
+.poster-card__img.is-loaded {
+  visibility: visible;
 }
 
 .poster-card:hover .poster-card__img {
@@ -112,16 +124,8 @@ const metaText = computed(() => {
   height: 100%;
   font-family: var(--font-display);
   font-size: 42px;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
   background: var(--surface-2);
-}
-
-.poster-card__shade {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 32%;
-  background: linear-gradient(to top, rgb(0 0 0 / .62), transparent);
-  pointer-events: none;
 }
 
 .badge {
@@ -143,18 +147,16 @@ const metaText = computed(() => {
   top: 8px;
   right: 8px;
   color: #FFE7B4;
-}
-
-.badge--score {
   border-radius: var(--r-full);
 }
 
 .badge--state {
   bottom: 8px;
-  left: 6px;
-  font-size: 11.5px;
-  font-weight: 400;
-  background: transparent;
+  left: 8px;
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  background: rgb(20 17 15 / .88);
   backdrop-filter: none;
   max-width: calc(100% - 16px);
   overflow: hidden;
@@ -166,7 +168,7 @@ const metaText = computed(() => {
   margin-top: .65rem;
   padding-inline: 2px;
   font-size: 14.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--fg);
   transition: color .2s var(--ease);
 }

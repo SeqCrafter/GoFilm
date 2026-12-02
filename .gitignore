@@ -39,3 +39,10 @@ ProvideLogic.go
 
 # macOS
 .DS_Store
+
+# 部署配置包含本地数据库密码
+/.env
+/.env.*
+
+# 镜像构建使用 npm ci
+!/client/package-lock.json

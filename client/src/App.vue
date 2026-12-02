@@ -64,7 +64,8 @@ provide('global', reactive({ isDark, isMobile, toggleTheme }))
 
 .app-shell:not(.is-manage) {
   --header-h: 76px;
-  --space-section: clamp(2rem, 4vw, 3.25rem);
+  /* 区块之间拉开, 区块内标题到内容收紧, 让"新的一块从这里开始"一眼可读 */
+  --space-section: clamp(2.75rem, 5vw, 4.25rem);
 }
 @media (max-width: 640px) {
   .app-shell:not(.is-manage) { --header-h: 66px; }

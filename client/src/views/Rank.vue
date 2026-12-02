@@ -2,7 +2,10 @@
   <div class="rank">
     <div class="shell rank__inner">
       <header class="rank__head">
-        <h1 class="display-md rank__title">热度排行榜</h1>
+        <div class="rank__heading">
+          <span class="eyebrow" lang="en">Charts</span>
+          <h1 class="display-md">热度排行榜</h1>
+        </div>
         <div class="segmented" role="group" aria-label="榜单时间范围">
           <button
               v-for="p in periods"
@@ -23,7 +26,6 @@
             :item="m"
             :index="(data.page.current - 1) * data.page.pageSize + i + 1"
             :hits="hitsOf(i)"
-            hero
         />
       </div>
       <EmptyState v-else text="暂无榜单数据"/>
@@ -107,54 +109,21 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.rank__title {
-  margin: 0;
+.rank__heading {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
 }
 
 .rank__grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1.5rem 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(16px, 3vw, 40px);
 }
 
-.segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: .25rem;
-  flex-shrink: 0;
-}
-
-.segmented__btn {
-  min-height: 44px;
-  min-width: 64px;
-  padding: .5rem 1rem;
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--fg-muted);
-  border-radius: var(--r-sm);
-  transition: color .2s var(--ease), background-color .2s var(--ease);
-}
-
-.segmented__btn:hover {
-  color: var(--accent-strong);
-  background: var(--surface);
-}
-
-.segmented__btn.is-active {
-  color: var(--accent-strong);
-  background: var(--surface-2);
-  font-weight: 600;
-}
-
-.segmented__btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-@media (max-width: 1100px) {
+@media (max-width: 850px) {
   .rank__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -166,14 +135,8 @@ onMounted(() => {
   .rank__head {
     margin-bottom: 1rem;
   }
-
-  .segmented__btn {
-    padding-inline: .75rem;
-  }
-
-  .rank__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem .75rem;
-  }
+}
+@media (max-width: 540px) {
+  .rank__grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

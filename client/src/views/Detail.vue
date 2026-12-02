@@ -29,7 +29,7 @@
         </div>
       </div>
       <section class="episodes section"><div class="episodes__head"><h2 class="display-md">选集播放</h2></div><EpisodePicker :sources="sources" :active-source="activeSource" :mid="detail.mid" @source="activeSource = $event"/></section>
-      <section v-if="relate.length" class="section"><SectionHeader title="猜你喜欢" eyebrow="More Like This" :to="`/vod/type/${detail.pid || 1}`"/><PosterRail :list="relate"/></section>
+      <section v-if="relate.length" class="section"><SectionHeader title="猜你喜欢" :to="`/vod/type/${detail.pid || 1}`"/><PosterRail :list="relate"/></section>
       <FilmComments v-if="detail.mid" :mid="detail.mid" :episode="0"/>
     </div>
   </div>
@@ -39,6 +39,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiGet } from '@/utils/request'
+import { setPageTitle } from '@/utils/pageTitle'
 import { getToken } from '@/utils/token'
 import { mediaApi, type HistoryEntry } from '@/utils/userMedia'
 import { toast } from '@/utils/toast'
@@ -83,6 +84,9 @@ const load = async (id: string) => {
     if (sequence !== loadSequence) return
     if (resp?.code === 0) {
       detail.value = resp.data?.detail || {}; relate.value = resp.data?.relate || []; activeSource.value = sources.value[0]?.id ?? ''
+      if (route.path === '/vod/detail' && String(route.query.id ?? '') === id && detail.value.name) {
+        setPageTitle(detail.value.name)
+      }
       if (getToken() && detail.value.mid) {
         const [history, saved] = await Promise.allSettled([mediaApi.findHistory(detail.value.mid), mediaApi.checkFavorite(detail.value.mid)])
         if (sequence !== loadSequence) return

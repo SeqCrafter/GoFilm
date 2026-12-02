@@ -25,7 +25,7 @@
         <h3 v-if="relate.length" class="play__related-title">相关推荐</h3><RouterLink v-for="film in relate.slice(0, 6)" :key="film.mid" class="play__recommendation" :to="{ path: '/vod/detail', query: { id: film.mid } }"><img :src="film.picture" :alt="film.name" loading="lazy"/><div><p>{{ film.name }}</p><span>{{ film.remarks }}</span></div></RouterLink>
       </aside>
     </div>
-    <section v-if="relate.length" class="shell section"><SectionHeader title="猜你喜欢" eyebrow="More Like This" :to="`/vod/type/${detail.pid || 1}`"/><PosterRail :list="relate"/></section>
+    <section v-if="relate.length" class="shell section"><SectionHeader title="猜你喜欢" :to="`/vod/type/${detail.pid || 1}`"/><PosterRail :list="relate"/></section>
     <UiDialog v-model="reportOpen" title="播放报错" width="480px"><p>影片：{{ detail.name }} {{ current.episode }} · {{ sourceName }}</p><p class="play__report-hint">播放失败时可先尝试切换线路。问题会附带当前影片、集数和线路信息。</p><textarea v-model="reportText" class="play__report-input" maxlength="1000" placeholder="请描述遇到的问题（如无法播放、卡顿、音画不同步）" aria-label="问题描述"/><template #footer><button class="btn btn-ghost" type="button" @click="reportOpen = false">取消</button><button class="btn btn-primary" type="button" :disabled="reporting" @click="submitReport">{{ reporting ? '提交中…' : '提交反馈' }}</button></template></UiDialog>
   </div>
 </template>
@@ -33,6 +33,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiGet } from '@/utils/request'
+import { setPageTitle } from '@/utils/pageTitle'
 import { authState, getToken } from '@/utils/token'
 import type { HistoryEntry } from '@/utils/userMedia'
 import { cookieUtil, COOKIE_KEY_MAP } from '@/utils/cookie'
@@ -129,6 +130,9 @@ const load = async () => {
     const resp: any = await ApiGet('/filmPlayInfo', { id, playFrom: requestedSource, episode: requestedEp ?? 0 }); if (seq !== loadSeq) return
     if (resp?.code !== 0) { loaded.value = true; return }
     const data = resp.data || {}; detail.value = data.detail || {}; relate.value = data.relate || []
+    if (route.path === '/vod/play' && String(route.query.id ?? '') === id && detail.value.name) {
+      setPageTitle(`${detail.value.name} · 在线播放`)
+    }
     activeSource.value = requestedSource || data.currentPlayFrom || sources.value[0]?.id || ''; current.value = data.current || {}; currentUrl.value = current.value?.link || ''
     let history: any = null
     if (isLoggedIn() && detail.value.mid) { try { history = await mediaApi.findHistory(detail.value.mid) } catch { history = null } }

@@ -16,23 +16,21 @@
         </div>
 
         <div class="footer__cols">
-          <div class="footer__col">
+          <div v-if="navs.length" class="footer__col">
             <h4 class="footer__h">片库</h4>
-            <RouterLink v-for="n in navs.slice(0, 3)" :key="n.id" class="footer__link"
-                        :to="`/vod/type/${n.id}`">{{ n.name }}
-            </RouterLink>
-          </div>
-          <div class="footer__col">
-            <h4 class="footer__h">&nbsp;</h4>
-            <RouterLink v-for="n in navs.slice(3)" :key="n.id" class="footer__link"
-                        :to="`/vod/type/${n.id}`">{{ n.name }}
-            </RouterLink>
+            <div class="footer__links">
+              <RouterLink v-for="n in navs" :key="n.id" class="footer__link"
+                          :to="`/vod/type/${n.id}`">{{ n.name }}
+              </RouterLink>
+            </div>
           </div>
           <div class="footer__col">
             <h4 class="footer__h">发现</h4>
-            <RouterLink class="footer__link" to="/rank">排行榜</RouterLink>
-            <RouterLink class="footer__link" to="/topic">专题合集</RouterLink>
-            <RouterLink class="footer__link" to="/search">搜索影片</RouterLink>
+            <div class="footer__links footer__links--single">
+              <RouterLink class="footer__link" to="/rank">排行榜</RouterLink>
+              <RouterLink class="footer__link" to="/topic">专题合集</RouterLink>
+              <RouterLink class="footer__link" to="/search">搜索影片</RouterLink>
+            </div>
           </div>
         </div>
       </div>
@@ -92,9 +90,9 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-full);
   color: var(--accent-ink);
   background: linear-gradient(145deg, var(--glow), var(--accent));
 }
@@ -121,17 +119,33 @@ onMounted(() => {
 .footer__col {
   display: flex;
   flex-direction: column;
-  gap: .45rem;
+  gap: .6rem;
   min-width: 6rem;
 }
 
+/* 分类多时按两列排, 不再用空标题凑第二栏 */
+.footer__links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem 1.75rem;
+}
+
+.footer__links--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 640px) {
+  .footer__links {
+    gap: .45rem 1.25rem;
+  }
+}
+
 .footer__h {
-  margin-bottom: .3rem;
-  font-size: 11px;
+  margin-bottom: .1rem;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: .22em;
-  text-transform: uppercase;
-  color: var(--accent);
+  letter-spacing: .06em;
+  color: var(--fg);
 }
 
 .footer__link {
@@ -152,11 +166,16 @@ onMounted(() => {
   padding: 1.1rem 0 2.5rem;
   border-top: 1px solid var(--line);
   font-size: 12px;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
   flex-wrap: wrap;
 }
 
 .footer__legal {
-  text-align: right;
+  text-align: end;
+}
+@media (max-width: 640px) {
+  .footer__top { gap: 1.75rem; }
+  .footer__bottom { gap: .4rem; }
+  .footer__legal { text-align: start; }
 }
 </style>

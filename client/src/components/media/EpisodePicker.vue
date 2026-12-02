@@ -48,9 +48,10 @@ const visible = computed(() => {
 .episode-picker { padding: 20px; border-radius: var(--r-md); background: var(--bg-elevated); }
 .episode-picker__tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .episode-picker__tabs .chip { min-height: 36px; height: auto; padding-block: 7px; }
-.episode-picker__count { margin-left: 6px; font-size: 11px; opacity: .65; }
+.episode-picker__count { margin-left: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .episode-picker__tools { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: 14px 0; }
-.episode-picker__tools input { width: 96px; height: 36px; min-width: 0; padding: 0 13px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface-2); font-size: 13px; }
+.episode-picker__tools input { width: 96px; height: 36px; min-width: 0; padding: 0 13px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface-2); font-size: 16px; }
+.episode-picker__tools input::placeholder { color: var(--fg-subtle); }
 .episode-picker__tools .icon-btn { width: 28px; height: 36px; }
 .episode-picker__grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
 .episode-picker__item { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 8px 4px; border: 1px solid transparent; border-radius: 7px; background: var(--surface); color: var(--fg-muted); font-size: 14px; text-align: center; overflow-wrap: anywhere; }
@@ -67,7 +68,7 @@ const visible = computed(() => {
   .episode-picker { padding: 16px; }
   .episode-picker__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .episode-picker__tabs .chip { min-height: 44px; }
-  .episode-picker__tools input { height: 44px; font-size: 16px; }
+  .episode-picker__tools input { height: 44px; }
   .episode-picker__tools .icon-btn { width: 44px; height: 44px; }
 }
 </style>

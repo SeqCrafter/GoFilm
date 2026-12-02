@@ -15,10 +15,10 @@
                     d="M4 5.5A1.5 1.5 0 015.5 4h9A1.5 1.5 0 0116 5.5v13a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 014 18.5zm13 3.2 3.3 2.3a.8.8 0 001.2-.7V6.7a.8.8 0 00-1.2-.7L17 8.3z"/>
             </svg>
           </span>
-          <span class="brand__name">{{ site.siteName || 'GoFilm' }}</span>
+          <span class="brand__name line-1">{{ site.siteName || 'GoFilm' }}</span>
         </RouterLink>
 
-        <nav class="nav">
+        <nav class="nav" aria-label="主导航">
           <RouterLink class="nav__link" :class="{ 'is-active': isHome }" to="/">首页</RouterLink>
           <div
               v-for="n in navs"
@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
   gap: .75rem;
   height: 64px;
   padding: 0 .75rem 0 .5rem;
-  border-radius: var(--r-md);
+  border-radius: var(--r-full);
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
 }
 
 .topbar.is-floating .topbar__inner {
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: saturate(160%) blur(20px);
   -webkit-backdrop-filter: saturate(160%) blur(20px);
   box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px -18px rgb(var(--shadow-color) / .6);
@@ -295,7 +295,8 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: .6rem;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   padding-left: .25rem;
   margin-right: .5rem;
   color: var(--fg);
@@ -305,6 +306,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 36px;
   width: 36px;
   height: 36px;
   border-radius: var(--r-full);
@@ -324,6 +326,7 @@ onBeforeUnmount(() => {
 .nav {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: .1rem;
   flex: 1 1 auto;
   min-width: 0;
@@ -356,8 +359,9 @@ onBeforeUnmount(() => {
 }
 
 .nav__link.is-active {
-  color: var(--fg);
-  background: rgb(28 24 20 / .08);
+  color: var(--accent-strong);
+  background: var(--surface);
+  font-weight: 600;
 }
 
 [data-mode="dark"] .nav__link.is-active {
@@ -655,15 +659,35 @@ onBeforeUnmount(() => {
 
   .topbar__inner {
     height: 56px;
+    padding-inline: .25rem;
     gap: .25rem;
+  }
+
+  .brand {
+    gap: .35rem;
+    margin-right: 0;
+    padding-left: 0;
   }
 
   .brand__name {
     font-size: 16px;
   }
 
+  .topbar__right {
+    gap: .2rem;
+  }
+
+  .search {
+    margin-right: 0;
+  }
+
   .login {
     padding: 0 .8rem;
   }
+}
+@media (max-width: 360px) {
+  .login svg { display: none; }
+  .login { margin-left: 0; }
+  .brand__tile { flex-basis: 30px; width: 30px; height: 30px; }
 }
 </style>
