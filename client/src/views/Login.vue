@@ -121,7 +121,7 @@ const isRegister = computed(() => route.path === '/register')
 const loading = ref(false)
 const showPwd = ref(false)
 const form = reactive({ userName: '', email: '', password: '', confirm: '' })
-const siteName = ref('Destiny TV')
+const siteName = ref('GoFilm')
 const posters = ref<string[]>([])
 
 // 海报墙分 3 列, 每列首尾相接用于无缝滚动

@@ -32,6 +32,13 @@ func AuthToken() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
+		// 每次请求读取账户状态，禁用/删除后旧凭证不能继续调用任何登录接口。
+		user := system.GetUserById(uc.UserID)
+		if user.ID == 0 || user.Status != system.UserEnabled {
+			system.CustomResult(http.StatusUnauthorized, system.FAILED, nil, "账号不可用，请联系管理员", c)
+			c.Abort()
+			return
+		}
 		// 从 user_tokens 表中获取该用户当前有效的 token
 		t := system.GetUserTokenById(uc.UserID)
 		// 表中没有 token 说明已登出或登录已过期, 需重新登录
@@ -78,5 +85,5 @@ func AdminOnly() gin.HandlerFunc {
 
 func isAdmin(id uint) bool {
 	u := system.GetUserById(id)
-	return u.ID != 0 && u.Role == system.RoleAdmin
+	return u.ID != 0 && u.Status == system.UserEnabled && u.Role == system.RoleAdmin
 }

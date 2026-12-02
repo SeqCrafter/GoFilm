@@ -45,6 +45,17 @@ cd client && npm install && npm run dev
 - 重启后端会自动创建 `comments`、`favorites`、`watch_histories` 表，兼容 SQLite / PostgreSQL；匿名本地历史不会自动导入登录账户。
 - 验证命令：在 `server` 目录运行 `go test ./...`，在 `client` 目录运行 `npm run _build`。
 
+**巨量资源与播放器**
+
+- 后端首次启动会一次性将采集源列表替换为唯一的「巨量资源」主站：`https://api.juliang.live/api/provide/vod/from/jlm3u8/at/json/`。迁移保留已有影片、本站分类及定时任务，删除旧采集源对应的分类映射；已有巨量站点优先保留原 ID。后续重启不会重复覆盖管理员设置。
+- 为避免切换主站时旧定时任务自动覆盖片库，迁移后的巨量源默认禁用。先备份并确认旧片库处理方式，再进入后台「影视采集」(`/admin/collect/index`) 配置分类映射、启用巨量源。巨量和旧站的上游影片 ID 不共用命名空间，不要未经确认直接执行全量清空重建。
+- 增量采集范围为 1～168 小时，建议最近 24 小时；默认请求间隔 2000 ms，每页最多 100 部，指定影片 ID 每批最多 50 个。分类请求使用 `ac=list`，影片请求使用 `ac=detail`。
+- 前台使用巨量 iframe 播放器。`jlm3u8` 地址完整保留并只编码一次交给 `/parse?url=`；`jlplayer` 已是完整播放页，直接嵌入，不二次解析。播放页支持主入口、两个备用入口及独立窗口播放。
+- 智能线路、广告处理、播放器内部选集与连播、P2P 由巨量提供，效果取决于资源、设备与网络；P2P 没有在线节点时回退 CDN。iPhone 的 iframe 系统全屏不能显示画面遮挡，必要时使用独立窗口播放。
+- 官方未公开 iframe 跨域进度/结束事件协议：本站观看记录仅记录站内选择的集数，不承诺精确秒级续播，也不跟踪播放器内部切集；原站自动连播开关已移除，连播由巨量播放器控制。
+- 巨量影片 ID 可能超过 JavaScript 安全整数，本站接口将影片 ID 输出为十进制字符串，写入接口仍兼容旧 JSON 整数；数据库与外部 CMS 采集字段继续使用 `int64`。
+- 官方文档：[采集接入](https://juliang.app/docs/applecms)、[播放器接入](https://juliang.app/docs/player)。前端地址转换测试使用 Node.js 22.18+ 或 24+ 运行 `node --test client/src/utils/juliangPlayer.test.mjs`。
+
 **使用指南**
 
 - 程序使用文档:  提供项目安装部署以及相应的初始化使用步骤说明  [GoFilm 部署文档](https://blog.mubai.link/procedure/application/github/GoFilm/)

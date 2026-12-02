@@ -14,6 +14,7 @@ import (
 	"server/plugin/common/conver"
 	"server/plugin/common/util"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -53,9 +54,20 @@ func HandleCollectRefine(id string, h int) (err error) {
 		log.Println(" The acquisition site was disabled ")
 		return errors.New("采集站已被禁用")
 	}
+	if util.IsJuliangAPI(s.Uri) && h > 168 {
+		return errors.New("巨量增量采集仅支持最近 1..168 小时; 请调整采集时长或定时任务")
+	}
 	if h == 0 {
 		log.Println("Params Collect time Exception !!!")
 		return errors.New("采集时长参数异常, 不能为 0")
+	}
+	// 在全量任务可能清理旧数据之前校验 URL 与巨量参数边界。
+	params := url.Values{"ac": {"detail"}}
+	if h > 0 {
+		params.Set("h", strconv.Itoa(h))
+	}
+	if _, err := util.BuildRequestURL(s.Uri, params); err != nil {
+		return err
 	}
 	// 同一站点同一时间只允许一个采集任务
 	if !startProgress(s.Id, s.Name, h) {
@@ -348,6 +360,23 @@ func CollectSingleFilm(ids string) {
 
 // collectFilmById 采集指定ID的影片信息
 func collectFilmById(ids string, s *system.FilmSource) {
+	var values []string
+	for _, id := range strings.Split(ids, ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			values = append(values, id)
+		}
+	}
+	// 巨量每次 ids 最多 50 个, 批量详情全部保存而不是只写入第一部。
+	for start := 0; start < len(values); start += 50 {
+		end := start + 50
+		if end > len(values) {
+			end = len(values)
+		}
+		collectFilmIDBatch(strings.Join(values[start:end], ","), s)
+	}
+}
+
+func collectFilmIDBatch(ids string, s *system.FilmSource) {
 	// 生成请求参数
 	r := util.RequestInfo{Uri: s.Uri, Params: url.Values{}}
 	// 设置分页页数
@@ -369,7 +398,7 @@ func collectFilmById(ids string, s *system.FilmSource) {
 	switch s.Grade {
 	case system.MasterCollect:
 		// 主站点 	保存完整影片详情及检索信息到数据库
-		if err = system.SaveDetail(list[0]); err != nil {
+		if err = system.BatchUpdateDetails(list); err != nil {
 			log.Println("SaveDetails Error: ", err)
 		}
 		// 如果主站点开启了图片同步, 则将图片url以及对应的mid存入ZSet集合中
@@ -591,6 +620,11 @@ func collectFilmById(ids string, s *system.FilmSource) {
 
 // SingleRecoverSpider 二次采集
 func SingleRecoverSpider(fr *system.FailureRecord) {
+	source := system.FindCollectSourceById(fr.OriginId)
+	if source == nil || !source.State {
+		// 已删除来源的历史失败记录保留, 但不能触发对新来源的采集。
+		return
+	}
 	// 获取采集参数中的h时间参数
 	h := fr.Hour
 	// 通过采集时长范围执行不同的采集方式
@@ -607,14 +641,14 @@ func SingleRecoverSpider(fr *system.FailureRecord) {
 		// 将此记录状态修改为已重试
 		system.ChangeRecord(fr, 0)
 		// 如果采集的是 最近180天以上更新的内容 或全部内容, 则只对当前一条记录进行二次采集
-		s := system.FindCollectSourceById(fr.OriginId)
+		s := source
 		// 初始化请求参数
 		params, err := url.ParseQuery(fr.Params)
 		if err != nil {
 			log.Println("SingleRecoverSpider Error: ", err)
 			return
 		}
-		r := util.RequestInfo{Uri: fr.Uri, Params: params}
+		r := util.RequestInfo{Uri: s.Uri, Params: params}
 		collectFilmRefine(s, r)
 	default:
 		// 其余范围,暂不处理
@@ -633,6 +667,10 @@ func FullRecoverSpider() {
 
 	// 遍历记录信息切片, 针对不同时长进行不同处理
 	for _, fr := range list {
+		source := system.FindCollectSourceById(fr.OriginId)
+		if source == nil || !source.State {
+			continue
+		}
 		// 处理时间参数, 计算偏移量
 		h := fr.Hour + int(math.Ceil(time.Since(fr.CreatedAt).Hours()))
 		switch {
@@ -647,7 +685,7 @@ func FullRecoverSpider() {
 			// 将此记录状态修改为已重试
 			system.ChangeRecord(&fr, 0)
 			// 如果采集的是 180天之前更新的内容 或全部内容, 则只对当前一条记录进行二次采集
-			s := system.FindCollectSourceById(fr.OriginId)
+			s := source
 			// 初始化请求参数
 			params, err := url.ParseQuery(fr.Params)
 			if err != nil {
@@ -655,7 +693,7 @@ func FullRecoverSpider() {
 				break
 			}
 			// 对Hour参数进行偏移处理
-			r := util.RequestInfo{Uri: fr.Uri, Params: params}
+			r := util.RequestInfo{Uri: s.Uri, Params: params}
 			r.Params.Set("h", strconv.Itoa(h))
 			collectFilmRefine(s, r)
 		default:
@@ -679,7 +717,7 @@ func CollectApiTest(s system.FilmSource) error {
 	// 使用当前采集站接口采集一页数据
 	r := util.RequestInfo{Uri: s.Uri, Params: url.Values{}}
 	r.Params.Set("ac", s.CollectType.GetActionType())
-	r.Params.Set("pg", "3")
+	r.Params.Set("pg", "1")
 	err := util.ApiTest(&r)
 	// 首先核对接口返回值类型
 	if err == nil {
@@ -688,6 +726,9 @@ func CollectApiTest(s system.FilmSource) error {
 			var dp = collect.FilmDetailLPage{}
 			if err = json.Unmarshal(r.Resp, &dp); err != nil {
 				return errors.New(fmt.Sprint("测试失败, 返回数据异常, JSON序列化失败: ", err))
+			}
+			if dp.Code != 1 {
+				return fmt.Errorf("测试失败, 采集接口返回错误: %s", dp.Msg)
 			}
 			return nil
 		} else if s.ResultModel == system.XmlResult {

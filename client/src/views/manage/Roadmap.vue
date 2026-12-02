@@ -4,7 +4,7 @@
       <div>
         <span class="eyebrow">Roadmap</span>
         <h1 class="display-md page__title">开发计划</h1>
-        <p class="page__desc">双数据库改造与 tvfans 风格前端重构 · 本地 sqlite / 部署 postgres · 去 Redis</p>
+        <p class="page__desc">项目计划文档尚未提供，当前页面不展示未经确认的开发安排。</p>
       </div>
       <button class="btn btn-ghost btn-sm" type="button" @click="copyPlan">复制 Markdown</button>
     </header>
@@ -14,8 +14,8 @@
 </template>
 
 <script setup lang="ts">
-// 计划文档与项目根目录的 PLAN.md 保持同一份, 构建时以原文注入
-import planMd from '../../../../PLAN.md?raw'
+// 仓库未提供 PLAN.md，使用明确的空态，避免缺失的静态导入阻断整个后台构建。
+const planMd = '# 暂无开发计划\n\n仓库尚未提供开发计划文档，请以维护者确认的安排为准。'
 import { toast } from '@/utils/toast'
 
 const escapeHtml = (text: string) =>

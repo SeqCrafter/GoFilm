@@ -1,7 +1,7 @@
 <template>
   <div class="app-shell" :class="{ 'is-manage': isManage }">
     <!-- 管理后台与登录页有自己的布局, 不显示前台头尾 -->
-    <AppHeader v-if="showChrome" :transparent-top="isHome"/>
+    <AppHeader v-if="showChrome"/>
     <main class="app-main" :class="{ 'has-header': showChrome && !isHome }">
       <RouterView v-slot="{ Component }">
         <Transition name="fade" mode="out-in">
@@ -60,6 +60,25 @@ provide('global', reactive({ isDark, isMobile, toggleTheme }))
   min-height: 100vh;
   background: var(--bg);
   color: var(--fg);
+}
+
+.app-shell:not(.is-manage) {
+  --header-h: 76px;
+  --space-section: clamp(2rem, 4vw, 3.25rem);
+}
+@media (max-width: 640px) {
+  .app-shell:not(.is-manage) { --header-h: 66px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell:not(.is-manage) :deep(*),
+  .app-shell:not(.is-manage) :deep(*::before),
+  .app-shell:not(.is-manage) :deep(*::after) {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .app-main {

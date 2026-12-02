@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
   gap: .75rem;
   height: 62px;
   padding: 0 1rem 0 1.15rem;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
   border-bottom: 1px solid var(--line);
 }
 
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 }
 
 .sd__input::placeholder {
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
 }
 
 .sd__input::-webkit-search-cancel-button {
@@ -269,8 +269,8 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--r-full);
   color: var(--fg-subtle);
 }
@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
   font-family: var(--font-display);
   font-size: 14px;
   text-align: center;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
 }
 
 .sd__rank.is-top {
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
   padding: 2rem 1rem;
   font-size: 13.5px;
   text-align: center;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
 }
 
 .sd__row {
@@ -387,7 +387,7 @@ onBeforeUnmount(() => {
 
 .sd__arrow {
   flex: 0 0 auto;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
 }
 
 .sd__all {

@@ -10,7 +10,7 @@ import (
 type Comment struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
 	UserID    uint      `gorm:"not null;index" json:"userId"`
-	Mid       int64     `gorm:"not null;index:idx_comment_film_episode" json:"mid"`
+	Mid       int64     `gorm:"not null;index:idx_comment_film_episode" json:"mid,string"`
 	Episode   int       `gorm:"not null;index:idx_comment_film_episode" json:"episode"`
 	Content   string    `gorm:"type:text;not null" json:"content"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -21,7 +21,7 @@ func (Comment) TableName() string { return "comments" }
 type Favorite struct {
 	ID        uint      `gorm:"primaryKey" json:"-"`
 	UserID    uint      `gorm:"not null;uniqueIndex:idx_favorite_user_mid" json:"-"`
-	Mid       int64     `gorm:"not null;uniqueIndex:idx_favorite_user_mid" json:"mid"`
+	Mid       int64     `gorm:"not null;uniqueIndex:idx_favorite_user_mid" json:"mid,string"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -30,7 +30,7 @@ func (Favorite) TableName() string { return "favorites" }
 type WatchHistory struct {
 	ID           uint      `gorm:"primaryKey" json:"-"`
 	UserID       uint      `gorm:"not null;uniqueIndex:idx_history_user_mid" json:"-"`
-	Mid          int64     `gorm:"not null;uniqueIndex:idx_history_user_mid" json:"mid"`
+	Mid          int64     `gorm:"not null;uniqueIndex:idx_history_user_mid" json:"mid,string"`
 	SourceID     string    `gorm:"size:191;not null" json:"sourceId"`
 	EpisodeIndex int       `gorm:"not null" json:"episodeIndex"`
 	Episode      string    `gorm:"type:text" json:"episode"`
@@ -55,7 +55,7 @@ type CommentInfo struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 type FavoriteInfo struct {
-	Mid       int64          `json:"mid"`
+	Mid       int64          `json:"mid,string"`
 	Movie     MovieBasicInfo `json:"movie"`
 	CreatedAt time.Time      `json:"createdAt"`
 }

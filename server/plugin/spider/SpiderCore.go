@@ -3,6 +3,7 @@ package spider
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"server/model/collect"
 	"server/model/system"
@@ -39,6 +40,7 @@ type JsonCollect struct {
 
 // GetClassList 获取采集站原始分类列表
 func (jc *JsonCollect) GetClassList(r util.RequestInfo) ([]collect.FilmClass, error) {
+	r = util.CopyRequestInfo(r)
 	// 设置请求参数信息
 	r.Params.Set(`ac`, "list")
 	r.Params.Set(`pg`, "1")
@@ -51,6 +53,9 @@ func (jc *JsonCollect) GetClassList(r util.RequestInfo) ([]collect.FilmClass, er
 	filmListPage := collect.FilmListPage{}
 	if err := json.Unmarshal(r.Resp, &filmListPage); err != nil {
 		return nil, errors.New("分类数据解析失败: " + err.Error())
+	}
+	if filmListPage.Code != 1 {
+		return nil, fmt.Errorf("采集站分类请求失败: %s", filmListPage.Msg)
 	}
 	if len(filmListPage.Class) == 0 {
 		return nil, errors.New("采集站没有返回分类信息")
@@ -70,10 +75,9 @@ func (jc *JsonCollect) GetCategoryTree(r util.RequestInfo) (*system.CategoryTree
 
 // GetPageCount 获取分页总页数
 func (jc *JsonCollect) GetPageCount(r util.RequestInfo) (count int, err error) {
-	// 发送请求获取pageCount, 默认为获取 ac = detail
-	if len(r.Params.Get("ac")) <= 0 {
-		r.Params.Set("ac", "detail")
-	}
+	r = util.CopyRequestInfo(r)
+	// 页数与后续详情请求必须使用相同 action 与 limit。
+	r.Params.Set("ac", "detail")
 	r.Params.Set("pg", "1")
 	util.ApiGet(&r)
 	//  判断请求结果是否为空, 如果为空直接输出错误并终止
@@ -87,15 +91,23 @@ func (jc *JsonCollect) GetPageCount(r util.RequestInfo) (count int, err error) {
 	if err != nil {
 		return
 	}
+	if res.Code != 1 {
+		return 0, fmt.Errorf("采集站分页请求失败: %s", res.Msg)
+	}
+	if res.PageCount < 0 {
+		return 0, errors.New("采集站返回无效页数")
+	}
 	count = int(res.PageCount)
 	return
 }
 
 // GetFilmDetail 通过 RequestInfo 获取并解析出对应的 MovieDetail list
 func (jc *JsonCollect) GetFilmDetail(r util.RequestInfo) (list []system.MovieDetail, err error) {
+	r = util.CopyRequestInfo(r)
 	// 防止json解析异常引发panic
 	defer func() {
 		if e := recover(); e != nil {
+			err = fmt.Errorf("影片详情转换失败: %v", e)
 			log.Println("GetMovieDetail Failed : ", e)
 		}
 	}()
@@ -113,6 +125,9 @@ func (jc *JsonCollect) GetFilmDetail(r util.RequestInfo) (list []system.MovieDet
 	// 序列化详情数据
 	if err = json.Unmarshal(r.Resp, &detailPage); err != nil {
 		return
+	}
+	if detailPage.Code != 1 {
+		return nil, fmt.Errorf("采集站详情请求失败: %s", detailPage.Msg)
 	}
 	// 原始详情数据不再单独缓存, 直接转换后返回
 	// 获取主站点uri

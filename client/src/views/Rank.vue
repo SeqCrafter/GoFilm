@@ -2,17 +2,15 @@
   <div class="rank">
     <div class="shell rank__inner">
       <header class="rank__head">
-        <div>
-          <span class="eyebrow">Top 10</span>
-          <h1 class="display-md rank__title">热度排行榜</h1>
-        </div>
-        <div class="segmented">
+        <h1 class="display-md rank__title">热度排行榜</h1>
+        <div class="segmented" role="group" aria-label="榜单时间范围">
           <button
               v-for="p in periods"
               :key="p.value"
               type="button"
               class="segmented__btn"
               :class="{ 'is-active': data.period === p.value }"
+              :aria-pressed="data.period === p.value"
               @click="changePeriod(p.value)"
           >{{ p.label }}</button>
         </div>
@@ -97,51 +95,61 @@ onMounted(() => {
 
 <style scoped>
 .rank {
-  padding-top: 2rem;
+  padding-top: 1.25rem;
 }
 
 .rank__head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
   flex-wrap: wrap;
 }
 
 .rank__title {
-  margin-top: .55rem;
+  margin: 0;
 }
 
 .rank__grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1.75rem 1.5rem;
+  gap: 1.5rem 1rem;
 }
 
 .segmented {
   display: inline-flex;
   align-items: center;
-  gap: .15rem;
-  height: 36px;
-  padding: 3px;
-  border-radius: var(--r-full);
-  background: var(--surface);
+  gap: .25rem;
+  flex-shrink: 0;
 }
 
 .segmented__btn {
-  height: 30px;
-  padding: 0 .9rem;
-  font-size: 13px;
-  color: var(--fg-subtle);
-  border-radius: var(--r-full);
-  transition: all .2s var(--ease);
+  min-height: 44px;
+  min-width: 64px;
+  padding: .5rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fg-muted);
+  border-radius: var(--r-sm);
+  transition: color .2s var(--ease), background-color .2s var(--ease);
+}
+
+.segmented__btn:hover {
+  color: var(--accent-strong);
+  background: var(--surface);
 }
 
 .segmented__btn.is-active {
-  color: var(--fg);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-sm);
+  color: var(--accent-strong);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.segmented__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (max-width: 1100px) {
@@ -151,8 +159,21 @@ onMounted(() => {
 }
 
 @media (max-width: 720px) {
+  .rank {
+    padding-top: .75rem;
+  }
+
+  .rank__head {
+    margin-bottom: 1rem;
+  }
+
+  .segmented__btn {
+    padding-inline: .75rem;
+  }
+
   .rank__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem .75rem;
   }
 }
 </style>

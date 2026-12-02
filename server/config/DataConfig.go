@@ -92,8 +92,8 @@ const (
 
 // -------------------------Web API相关缓存 key-----------------------------------
 const (
-	// IndexCacheKey , 首页数据缓存
-	IndexCacheKey = "cache.index"
+	// IndexCacheKey 首页数据缓存。版本化以避开旧版数字影片ID缓存。
+	IndexCacheKey = "cache.index.movie-id-string.v1"
 	// FilmClassKey 采集站原始分类列表缓存
 	FilmClassKey = "collect.class"
 )

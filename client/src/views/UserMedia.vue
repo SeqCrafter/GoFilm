@@ -1,5 +1,5 @@
 <template>
-  <div class="shell account section">
+  <div class="shell account section" :class="{ 'account--history': isHistory }">
     <UiPageHead eyebrow="Your Library" :title="isHistory ? '观看记录' : '我的收藏'" :desc="isHistory ? '接着上次的进度继续观看。' : '收藏的影片都在这里。'">
       <button v-if="isHistory && items.length" class="btn btn-ghost" type="button" @click="clearAll">清空记录</button>
     </UiPageHead>
@@ -79,6 +79,11 @@ watch(isHistory, () => load(1))
 .account__state { padding: 5rem 0; text-align:center; color:var(--fg-subtle); }
 .account__grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.5rem 1rem; margin-top:2rem; }
 .media-card { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--r-md); background:var(--bg-elevated); }
+/* 观看记录使用紧凑海报卡片，不改变收藏页的布局。 */
+.account--history .account__grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:1.25rem 1rem; }
+.account--history .media-card { max-width:200px; }
+.account--history .media-card__info { padding:.65rem; }
+.account--history .media-card__actions { gap:.35rem; margin-top:.6rem; }
 .media-card__poster { position:relative; display:block; aspect-ratio:2/3; overflow:hidden; background:var(--surface-2); }
 .media-card__poster img { width:100%; height:100%; object-fit:cover; transition:transform .3s var(--ease); }
 .media-card__poster:hover img { transform:scale(1.04); }

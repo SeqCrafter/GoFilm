@@ -12,7 +12,7 @@ import (
 )
 
 type commentRequest struct {
-	Mid     int64  `json:"mid"`
+	Mid     int64  `json:"mid,string"`
 	Episode int    `json:"episode"`
 	Content string `json:"content"`
 }
@@ -21,11 +21,11 @@ type commentDeleteRequest struct {
 	ID uint `json:"id"`
 }
 type favoriteRequest struct {
-	Mid      int64 `json:"mid"`
+	Mid      int64 `json:"mid,string"`
 	Favorite bool  `json:"favorite"`
 }
 type historyRequest struct {
-	Mid          int64   `json:"mid"`
+	Mid          int64   `json:"mid,string"`
 	SourceID     string  `json:"sourceId"`
 	EpisodeIndex int     `json:"episodeIndex"`
 	Episode      string  `json:"episode"`
@@ -33,7 +33,27 @@ type historyRequest struct {
 	Duration     float64 `json:"duration"`
 }
 type historyDeleteRequest struct {
-	Mid int64 `json:"mid"`
+	Mid int64 `json:"mid,string"`
+}
+
+func (r *commentRequest) UnmarshalJSON(data []byte) error {
+	type plain commentRequest
+	return system.UnmarshalMovieIDs(data, (*plain)(r), "mid")
+}
+
+func (r *favoriteRequest) UnmarshalJSON(data []byte) error {
+	type plain favoriteRequest
+	return system.UnmarshalMovieIDs(data, (*plain)(r), "mid")
+}
+
+func (r *historyRequest) UnmarshalJSON(data []byte) error {
+	type plain historyRequest
+	return system.UnmarshalMovieIDs(data, (*plain)(r), "mid")
+}
+
+func (r *historyDeleteRequest) UnmarshalJSON(data []byte) error {
+	type plain historyDeleteRequest
+	return system.UnmarshalMovieIDs(data, (*plain)(r), "mid")
 }
 
 func activityUserID(c *gin.Context) (uint, bool) {

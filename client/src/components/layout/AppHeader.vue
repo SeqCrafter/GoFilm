@@ -1,5 +1,5 @@
 <template>
-  <header class="topbar" :class="{ 'is-floating': floating }">
+  <header class="topbar" :class="{ 'is-floating': floating }" :data-mode="navbarMode">
     <div class="shell topbar__shell">
       <div class="topbar__inner">
         <button class="icon-btn burger" type="button" aria-label="打开菜单" @click="drawer = true">
@@ -15,7 +15,7 @@
                     d="M4 5.5A1.5 1.5 0 015.5 4h9A1.5 1.5 0 0116 5.5v13a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 014 18.5zm13 3.2 3.3 2.3a.8.8 0 001.2-.7V6.7a.8.8 0 00-1.2-.7L17 8.3z"/>
             </svg>
           </span>
-          <span class="brand__name">{{ site.siteName || 'Destiny TV' }}</span>
+          <span class="brand__name">{{ site.siteName || 'GoFilm' }}</span>
         </RouterLink>
 
         <nav class="nav">
@@ -26,6 +26,8 @@
               class="nav__item"
               @mouseenter="openMenu(n.id)"
               @mouseleave="closeMenu"
+              @focusin="openMenu(n.id)"
+              @focusout="closeMenu"
           >
             <RouterLink class="nav__link" :class="{ 'is-active': activePid === String(n.id) }"
                         :to="`/vod/type/${n.id}`" @click="activeMenu = null">
@@ -116,7 +118,7 @@
       <div v-if="drawer" class="drawer-mask" @click="drawer = false">
         <nav class="drawer" @click.stop>
           <div class="drawer__head">
-            <span class="brand__name">{{ site.siteName || 'Destiny TV' }}</span>
+            <span class="brand__name">{{ site.siteName || 'GoFilm' }}</span>
             <button class="icon-btn" type="button" aria-label="关闭菜单" @click="drawer = false">✕</button>
           </div>
           <RouterLink class="drawer__link" to="/" @click="drawer = false">首页</RouterLink>
@@ -150,11 +152,6 @@ import { authState, clearAuthToken, getToken, setToken, setUser } from '@/utils/
 import { toast } from '@/utils/toast'
 import SearchDialog from './SearchDialog.vue'
 
-const props = withDefaults(defineProps<{
-  // 顶部透明模式: 首页 Hero 顶部不显示玻璃底, 向下滚动后才浮出
-  transparentTop?: boolean
-}>(), { transparentTop: false })
-
 const route = useRoute()
 const router = useRouter()
 const globalState = inject<any>('global')
@@ -170,7 +167,10 @@ const scrolled = ref(false)
 const isHome = computed(() => route.path === '/' || route.path === '/index')
 const activePid = computed(() => (route.path.startsWith('/vod/type/') ? String(route.params.pid ?? '') : ''))
 const isDark = computed(() => globalState?.isDark ?? false)
-const floating = computed(() => scrolled.value || !props.transparentTop)
+// 全站页首融入背景，滚动后才显示玻璃底板。
+const floating = computed(() => scrolled.value)
+// 播放区始终为深色；日间模式的页首导航也使用浅色文字，滚动后恢复全局主题。
+const navbarMode = computed(() => route.path === '/vod/play' && !floating.value ? 'dark' : undefined)
 const user = computed(() => (getToken() ? authState.user : null))
 const initial = computed(() => (user.value?.nickName || user.value?.userName || '?').slice(0, 1).toUpperCase())
 
@@ -243,11 +243,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKey)
+  if (closeTimer) clearTimeout(closeTimer)
 })
 </script>
 
 <style scoped>
-/* 顶栏固定在视口顶部; 首页顶部为透明底, 滚动后变为玻璃 pill 浮出 */
+/* 页首无底板、描边和模糊，滚动后才凸显磨玻璃导航。 */
 .topbar {
   position: fixed;
   inset: 0 0 auto 0;
@@ -256,7 +257,7 @@ onBeforeUnmount(() => {
 }
 
 .topbar__shell {
-  padding-top: 20px;
+  padding-top: 12px;
   pointer-events: auto;
   transition: padding .45s var(--ease);
 }
@@ -271,20 +272,23 @@ onBeforeUnmount(() => {
   gap: .75rem;
   height: 64px;
   padding: 0 .75rem 0 .5rem;
-  border-radius: var(--r-full);
+  border-radius: var(--r-md);
   background: transparent;
-  transition: background-color .45s var(--ease), box-shadow .45s var(--ease), backdrop-filter .45s var(--ease);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  transition: background-color .25s var(--ease), box-shadow .25s var(--ease);
 }
 
 .topbar.is-floating .topbar__inner {
-  background: rgb(250 247 241 / .68);
-  backdrop-filter: saturate(160%) blur(18px);
-  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
   box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px -18px rgb(var(--shadow-color) / .6);
 }
 
 [data-mode="dark"] .topbar.is-floating .topbar__inner {
-  background: rgb(9 8 7 / .68);
+  background: rgb(9 8 7 / .78);
 }
 
 .brand {
@@ -333,7 +337,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: .25rem;
-  height: 38px;
+  height: 40px;
   padding: 0 .8rem;
   font-size: 14px;
   color: var(--fg-muted);
@@ -447,7 +451,7 @@ onBeforeUnmount(() => {
   margin-right: .35rem;
   padding: 0 .4rem 0 .8rem;
   border-radius: var(--r-full);
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
   background: rgb(28 24 20 / .05);
   box-shadow: inset 0 0 0 1px var(--line);
   transition: background-color .2s var(--ease), box-shadow .2s var(--ease);
@@ -476,7 +480,7 @@ onBeforeUnmount(() => {
 .search__kbd {
   flex: 0 0 auto;
   padding: 2px 6px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-family: inherit;
   color: var(--fg-subtle);
   border-radius: var(--r-full);

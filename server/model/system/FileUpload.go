@@ -17,24 +17,24 @@ import (
 // FileInfo 图片信息对象
 type FileInfo struct {
 	gorm.Model
-	Link        string `json:"link" gorm:"type:text"`                 // 图片链接
-	Uid         int    `json:"uid"`                                   // 上传人ID
-	RelevanceId int64  `json:"relevanceId" gorm:"index:idx_file_rid"` // 关联资源ID
-	Type        int    `json:"type"`                                  // 文件类型 (0 影片封面, 1 用户头像)
-	Fid         string `json:"fid"`                                   // 图片唯一标识, 通常为文件名
-	FileType    string `json:"fileType"`                              // 文件类型, txt, png, jpg
+	Link        string `json:"link" gorm:"type:text"`                        // 图片链接
+	Uid         int    `json:"uid"`                                          // 上传人ID
+	RelevanceId int64  `json:"relevanceId,string" gorm:"index:idx_file_rid"` // 关联资源ID
+	Type        int    `json:"type"`                                         // 文件类型 (0 影片封面, 1 用户头像)
+	Fid         string `json:"fid"`                                          // 图片唯一标识, 通常为文件名
+	FileType    string `json:"fileType"`                                     // 文件类型, txt, png, jpg
 }
 
 // VirtualPicture 采集入站,待同步的图片信息
 type VirtualPicture struct {
-	Id   int64  `json:"id"`   // 关联影片ID
-	Link string `json:"link"` // 图片链接
+	Id   int64  `json:"id,string"` // 关联影片ID
+	Link string `json:"link"`      // 图片链接
 }
 
 // PictureQueue 待同步图片队列
 type PictureQueue struct {
 	Id        int64  `gorm:"primaryKey" json:"id"`
-	Mid       int64  `json:"mid"`                   // 关联影片ID
+	Mid       int64  `json:"mid,string"`            // 关联影片ID
 	Link      string `json:"link" gorm:"type:text"` // 图片链接
 	CreatedAt int64  `json:"createdAt"`             // 入队时间戳
 }

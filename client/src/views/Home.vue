@@ -7,6 +7,14 @@
       <Marquee :text="noticeText"/>
     </div>
 
+    <section v-if="!data.loaded" class="shell home__loading" aria-busy="true" aria-label="正在加载影片">
+      <span class="home__loading-title"/>
+      <div class="home__skeletons"><div v-for="i in 6" :key="i" class="home__skeleton"/></div>
+    </section>
+    <section v-else-if="data.error" class="shell section">
+      <EmptyState :text="data.error"><button class="btn btn-primary" type="button" @click="loadIndex">重新加载</button></EmptyState>
+    </section>
+    <template v-else>
     <!-- 正在热播 -->
     <section class="shell section">
       <SectionHeader title="正在热播" eyebrow="Trending" to="/rank"/>
@@ -90,6 +98,7 @@
       <PosterRail v-if="block.movies && block.movies.length" :list="block.movies"/>
       <EmptyState v-else text="该分类暂无影片"/>
     </section>
+    </template>
   </div>
 </template>
 
@@ -110,7 +119,9 @@ const data = reactive({
   newArrivals: [] as any[],
   rank: [] as any[],
   topics: [] as any[],
-  period: 'week'
+  period: 'week',
+  loaded: false,
+  error: ''
 })
 
 const periods = [
@@ -121,9 +132,7 @@ const periods = [
 // 跑马灯公告读取站点配置: 欢迎语跟随站点名称, 公告内容在后台「站点配置 → 首页公告」维护
 const site = reactive({ siteName: '', notice: '' })
 const noticeText = computed(() => {
-  const welcome = `欢迎来到 ${site.siteName || 'GoFilm'}`
-  const notice = site.notice.trim() || '如遇卡顿请尝试刷新  ·  本站资源均收集于互联网, 仅供学习交流'
-  return `${welcome}  ·  ${notice}`
+  return site.notice.trim() || '如遇卡顿请尝试刷新 · 本站资源均收集于互联网，仅供学习交流'
 })
 
 const eyebrowOf = (name: string) => {
@@ -149,15 +158,12 @@ const changePeriod = (p: string) => {
   loadRank()
 }
 
-onMounted(() => {
-  ApiGet('/config/basic').then((resp: any) => {
-    if (resp?.code === 0) {
-      site.siteName = resp.data?.siteName || ''
-      site.notice = resp.data?.notice || ''
-    }
-  })
-  ApiGet('/index').then((resp: any) => {
-    if (resp?.code !== 0) return
+const loadIndex = async () => {
+  data.loaded = false
+  data.error = ''
+  try {
+    const resp: any = await ApiGet('/index')
+    if (resp?.code !== 0) throw new Error('首页数据加载失败')
     const d = resp.data || {}
     data.banners = d.banners || []
     data.content = d.content || []
@@ -165,13 +171,35 @@ onMounted(() => {
     data.newArrivals = d.newArrivals || []
     data.topics = d.topics || []
     data.rank = d.rank || []
-  })
+  } catch {
+    data.error = '暂时无法加载影片，请稍后重试'
+  } finally {
+    data.loaded = true
+  }
+}
+
+onMounted(() => {
+  ApiGet('/config/basic').then((resp: any) => {
+    if (resp?.code === 0) {
+      site.siteName = resp.data?.siteName || ''
+      site.notice = resp.data?.notice || ''
+    }
+  }).catch(() => undefined)
+  loadIndex()
 })
 </script>
 
 <style scoped>
-.home__spacer {
-  height: 96px;
+.home > div.shell + .section { margin-top: 24px; }
+.home__spacer { height: 88px; }
+.home__loading { padding-top: 32px; }
+.home__loading-title { display: block; width: 120px; height: 24px; background: var(--surface-2); border-radius: 4px; margin-bottom: 20px; }
+.home__skeletons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.home__skeleton { aspect-ratio: 2 / 3; border-radius: var(--r-md); background: var(--surface-2); }
+@media (max-width: 640px) {
+  .home__spacer { height: 76px; }
+  .home__skeletons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .home__skeleton:nth-child(n+4) { display: none; }
 }
 
 /* 分段切换 */
@@ -204,7 +232,7 @@ onMounted(() => {
 .rank-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1.6rem;
+  gap: 1rem;
   overflow: hidden;
 }
 

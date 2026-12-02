@@ -97,6 +97,15 @@ func SetupRouter() *gin.Engine {
 		userRoute := manageRoute.Group(`/user`)
 		{
 			userRoute.GET(`/info`, controller.UserInfo)
+			userRoute.GET(`/list`, controller.ManageUsers)
+			userRoute.POST(`/status`, controller.ManageUserStatus)
+		}
+
+		// 评论管理：现有模型无审核状态，支持检索和管理员删除。
+		comments := manageRoute.Group(`/comments`)
+		{
+			comments.GET(`/list`, controller.ManageComments)
+			comments.POST(`/delete`, controller.ManageCommentDelete)
 		}
 
 		// 采集路相关

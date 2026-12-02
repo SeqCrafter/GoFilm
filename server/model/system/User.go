@@ -29,6 +29,10 @@ type User struct {
 const (
 	RoleAdmin  = "admin"
 	RoleMember = "member"
+
+	// 延续旧库约定：0 为正常，1 为禁用。
+	UserEnabled  = 0
+	UserDisabled = 1
 )
 
 // TableName 设置user表的表名
@@ -91,8 +95,10 @@ func GetUserByNameOrEmail(userName string) *User {
 
 // GetUserById 通过id获取对应的用户信息
 func GetUserById(id uint) User {
-	var user = User{Model: gorm.Model{ID: id}}
-	db.Mdb.First(&user)
+	var user User
+	if id == 0 || db.Mdb.First(&user, id).Error != nil {
+		return User{}
+	}
 	return user
 }
 

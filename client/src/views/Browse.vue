@@ -7,9 +7,8 @@
     </nav>
 
     <header class="browse__head">
-      <span class="eyebrow">{{ eyebrow }}</span>
       <h1 class="display-md browse__title">{{ title || '片库' }}</h1>
-      <p class="browse__sub">{{ activeCategoryName || title || '全部影片' }}</p>
+      <p v-if="activeCategoryName && activeCategoryName !== title" class="browse__sub">{{ activeCategoryName }}</p>
     </header>
 
     <!-- 排序栏: 吸顶在固定顶栏下方 -->
@@ -21,18 +20,19 @@
             type="button"
             class="chip"
             :class="{ 'is-active': params.Sort === s.value }"
+            :aria-pressed="params.Sort === s.value"
             @click="setParam('Sort', s.value)"
         >{{ s.name }}</button>
       </div>
       <div class="sortbar__right">
         <span class="sortbar__total">共 {{ page.total }} 部</span>
         <div class="view-toggle" role="group" aria-label="展示方式">
-          <button type="button" :class="{ 'is-active': view === 'grid' }" aria-label="网格" @click="setView('grid')">
+          <button type="button" :class="{ 'is-active': view === 'grid' }" aria-label="网格" :aria-pressed="view === 'grid'" @click="setView('grid')">
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
               <path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>
             </svg>
           </button>
-          <button type="button" :class="{ 'is-active': view === 'list' }" aria-label="列表" @click="setView('list')">
+          <button type="button" :class="{ 'is-active': view === 'list' }" aria-label="列表" :aria-pressed="view === 'list'" @click="setView('list')">
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
               <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
                     d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>
@@ -45,14 +45,14 @@
     <div class="browse__body">
       <!-- 左侧筛选 -->
       <aside class="filters">
-        <button class="filters__toggle" type="button" @click="filtersOpen = !filtersOpen">
+        <button class="filters__toggle" type="button" :aria-expanded="filtersOpen" aria-controls="browse-filters" @click="filtersOpen = !filtersOpen">
           筛选
           <span v-if="activeFilterCount" class="filters__badge">{{ activeFilterCount }}</span>
           <svg :class="{ 'is-open': filtersOpen }" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
             <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 9l6 6 6-6"/>
           </svg>
         </button>
-        <div class="filters__groups" :class="{ 'is-open': filtersOpen }">
+        <div id="browse-filters" class="filters__groups" :class="{ 'is-open': filtersOpen }">
           <section v-for="g in filterGroups" :key="g.key" class="filters__group">
             <h2 class="filters__label">{{ g.label }}</h2>
             <div class="filters__chips">
@@ -62,6 +62,7 @@
                   type="button"
                   class="chip"
                   :class="{ 'is-active': String(params[g.key] ?? '') === String(opt.Value) }"
+                  :aria-pressed="String(params[g.key] ?? '') === String(opt.Value)"
                   @click="setParam(g.key, opt.Value)"
               >{{ g.key === 'Category' && !opt.Value ? (title || opt.Name) : opt.Name }}</button>
             </div>
@@ -147,16 +148,6 @@ const sorts = [
   { name: '最多播放', value: 'hits' },
   { name: '最高评分', value: 'score' }
 ]
-
-const eyebrow = computed(() => {
-  const name = title.value
-  if (name.includes('电影')) return 'Movie'
-  if (name.includes('综艺')) return 'Variety'
-  if (name.includes('动漫')) return 'Anime'
-  if (name.includes('短剧')) return 'Shorts'
-  if (name.includes('剧')) return 'Series'
-  return 'Browse'
-})
 
 const filterGroups = computed(() => {
   const meta = searchMeta.value
@@ -251,9 +242,10 @@ watch(() => route.fullPath, () => {
 
 .browse__head {
   display: flex;
-  flex-direction: column;
-  gap: .6rem;
-  margin: 2rem 0 2.5rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  margin: 1rem 0 1.25rem;
 }
 
 .browse__sub {
@@ -264,24 +256,18 @@ watch(() => route.fullPath, () => {
 /* 排序栏 */
 .sortbar {
   position: sticky;
-  top: 84px;
+  top: calc(var(--header-h) + .5rem);
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  height: 52px;
-  margin-bottom: 1.5rem;
-  padding: 0 .4rem;
-  border-radius: var(--r-full);
-  background: rgb(250 247 241 / .88);
-  backdrop-filter: saturate(150%) blur(16px);
-  -webkit-backdrop-filter: saturate(150%) blur(16px);
-  box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px -24px rgb(var(--shadow-color) / .55);
-}
-
-[data-mode="dark"] .sortbar {
-  background: rgb(18 16 13 / .88);
+  min-height: 52px;
+  margin-bottom: 1.25rem;
+  padding: .25rem;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
 }
 
 .sortbar__tabs {
@@ -319,10 +305,10 @@ watch(() => route.fullPath, () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-full);
-  color: var(--fg-faint);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  color: var(--fg-subtle);
   transition: all .2s var(--ease);
 }
 
@@ -331,26 +317,54 @@ watch(() => route.fullPath, () => {
 }
 
 .view-toggle button.is-active {
-  color: var(--fg);
-  background: rgb(28 24 20 / .08);
+  color: var(--accent-strong);
+  background: var(--surface-2);
 }
 
-[data-mode="dark"] .view-toggle button.is-active {
-  background: rgb(242 234 222 / .1);
+.browse .chip {
+  min-height: 44px;
+  height: auto;
+  padding: .5rem .75rem;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--fg-muted);
+  border-radius: var(--r-sm);
+  flex-shrink: 0;
+}
+
+.browse .chip.is-active {
+  color: var(--accent-strong);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.sortbar__tabs .chip {
+  justify-content: center;
+}
+
+.filters__chips .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.browse button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 左右结构 */
 .browse__body {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 2.5rem;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 1.5rem;
   align-items: start;
 }
 
 .filters {
   position: sticky;
-  top: 152px;
-  max-height: calc(100vh - 170px);
+  top: calc(var(--header-h) + 5rem);
+  max-height: calc(100vh - var(--header-h) - 6rem);
   overflow-y: auto;
   padding-right: .5rem;
   scrollbar-width: thin;
@@ -366,9 +380,9 @@ watch(() => route.fullPath, () => {
 
 .filters__label {
   margin-bottom: .5rem;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--fg-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-muted);
 }
 
 .filters__chips {
@@ -380,7 +394,7 @@ watch(() => route.fullPath, () => {
 .grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2rem 1rem;
+  gap: 1.5rem 1rem;
 }
 
 /* 列表模式 */
@@ -427,8 +441,9 @@ watch(() => route.fullPath, () => {
 }
 
 .row__title {
-  font-family: var(--font-display);
-  font-size: 17px;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
   color: var(--fg);
 }
 
@@ -471,9 +486,9 @@ watch(() => route.fullPath, () => {
     display: inline-flex;
     align-items: center;
     gap: .4rem;
-    height: 36px;
-    padding: 0 1rem;
-    font-size: 13px;
+    min-height: 44px;
+    padding: .5rem 1rem;
+    font-size: 14px;
     color: var(--fg-muted);
     border-radius: var(--r-full);
     box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -514,17 +529,64 @@ watch(() => route.fullPath, () => {
 }
 
 @media (max-width: 640px) {
-  .sortbar {
-    top: 68px;
+  .browse {
+    padding-top: .75rem;
   }
 
-  .sortbar__total {
-    display: none;
+  .browse__head {
+    margin: .75rem 0;
+  }
+
+  .sortbar {
+    position: static;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-bottom: .75rem;
+    padding: 0 0 .5rem;
+    border-radius: 0;
+  }
+
+  .sortbar__tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    overflow: visible;
+  }
+
+  .sortbar__tabs .chip {
+    padding-inline: .25rem;
+  }
+
+  .sortbar__right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .filters__groups {
+    margin-top: .75rem;
   }
 
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.25rem .6rem;
+    gap: 1.25rem .75rem;
+  }
+
+  .row {
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    padding: .5rem 0;
+  }
+
+  .row__state {
+    margin-left: 84px;
+    max-width: calc(100% - 84px);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

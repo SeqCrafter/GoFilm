@@ -6,7 +6,7 @@
           <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                 d="M11 4a7 7 0 100 14 7 7 0 000-14zM17 17l3.5 3.5"/>
         </svg>
-        <input v-model="keyword" class="search__input" type="search" placeholder="输入关键字搜索 影片, 剧集, 综艺"/>
+        <input v-model="keyword" class="search__input" type="search" aria-label="搜索影片、剧集或综艺" placeholder="搜索影片、剧集、综艺"/>
         <button class="btn btn-primary btn-sm" type="submit">搜索</button>
       </form>
 
@@ -111,7 +111,7 @@ watch(() => route.fullPath, load)
 
 <style scoped>
 .search {
-  padding-top: 2rem;
+  padding-top: 1.25rem;
 }
 
 .search__bar {
@@ -120,11 +120,25 @@ watch(() => route.fullPath, load)
   gap: .75rem;
   height: 56px;
   padding: 0 .5rem 0 1.25rem;
-  border-radius: var(--r-full);
+  border-radius: var(--r-md);
   background: var(--bg-elevated);
-  border: 1px solid var(--line);
-  color: var(--fg-faint);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--line-strong);
+  color: var(--fg-subtle);
+}
+
+.search__bar:focus-within {
+  border-color: var(--accent);
+}
+
+.search__bar > svg {
+  flex-shrink: 0;
+}
+
+.search__bar .btn {
+  min-height: 44px;
+  min-width: 64px;
+  flex-shrink: 0;
+  font-size: 14px;
 }
 
 .search__input {
@@ -133,16 +147,26 @@ watch(() => route.fullPath, load)
   border: none;
   outline: none;
   background: transparent;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--fg);
 }
 
 .search__head {
-  margin-top: 2rem;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-top: 1.25rem;
+}
+
+.search__head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .search__count {
-  margin-top: .35rem;
+  margin: 0;
   font-size: 13px;
   color: var(--fg-subtle);
 }
@@ -154,28 +178,34 @@ watch(() => route.fullPath, load)
 .search__list {
   display: flex;
   flex-direction: column;
-  gap: .85rem;
-  margin-top: 1.5rem;
+  gap: 0;
+  margin-top: .75rem;
 }
 
 .row {
   display: flex;
-  gap: 1.15rem;
-  padding: .85rem;
-  border-radius: var(--r-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--line);
-  transition: border-color .2s var(--ease), transform .2s var(--ease);
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 0;
+  transition: background-color .2s var(--ease);
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
 }
 
 .row:hover {
-  border-color: rgb(var(--glow-rgb) / .55);
-  transform: translateY(-2px);
+  background: var(--surface);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .row__poster {
   flex: 0 0 96px;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 2 / 3;
   border-radius: var(--r-sm);
   overflow: hidden;
   background: var(--surface-2);
@@ -203,13 +233,16 @@ watch(() => route.fullPath, load)
 }
 
 .row__title {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 600;
+  line-height: 1.5;
   color: var(--fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .row__tags {
@@ -220,16 +253,20 @@ watch(() => route.fullPath, load)
 }
 
 .row__tag {
-  padding: 1px .55rem;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--fg-subtle);
-  border-radius: var(--r-full);
-  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+.row__tag + .row__tag::before {
+  content: '·';
+  margin-right: .35rem;
+  color: var(--fg-subtle);
 }
 
 .row__tag--accent {
-  color: var(--accent);
-  background: rgb(var(--glow-rgb) / .12);
+  color: var(--accent-strong);
 }
 
 .row__meta,
@@ -254,8 +291,34 @@ watch(() => route.fullPath, load)
 }
 
 @media (max-width: 720px) {
+  .search {
+    padding-top: .75rem;
+  }
+
+  .search__bar {
+    gap: .5rem;
+    padding-left: .75rem;
+  }
+
+  .search__head {
+    margin-top: 1rem;
+  }
+
+  .search__list {
+    margin-top: .5rem;
+  }
+
+  .row {
+    gap: .75rem;
+    padding-block: .85rem;
+  }
+
   .row__poster {
-    flex: 0 0 72px;
+    flex: 0 0 88px;
+  }
+
+  .row__title {
+    font-size: 16px;
   }
 
   .row__desc {

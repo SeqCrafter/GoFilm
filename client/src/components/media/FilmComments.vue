@@ -1,11 +1,11 @@
 <template>
-  <section class="comments panel">
-    <div class="comments__head"><div><span class="eyebrow">Discussion</span><h2 class="display-md">本集评论</h2></div><span class="comments__count">{{ paging.total }} 条</span></div>
+  <section class="comments">
+    <div class="comments__head"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M20 11.5a8.5 8.5 0 0 1-12 7.8L3 21l1.7-5a8.5 8.5 0 1 1 15.3-4.5Z M8 9h8M8 13h5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><h2 class="display-md">评论</h2><span class="comments__count">{{ paging.total }}</span></div>
     <form v-if="loggedIn" class="comments__form" @submit.prevent="publish">
       <textarea v-model.trim="content" maxlength="500" rows="3" placeholder="聊聊这一集…（最多 500 字）"/>
       <div class="comments__form-foot"><span>{{ content.length }}/500</span><button class="btn btn-primary" type="submit" :disabled="posting || !content">{{ posting ? '发布中…' : '发布评论' }}</button></div>
     </form>
-    <div v-else class="comments__login">登录后参与讨论 <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }">登录 / 注册</RouterLink></div>
+    <div v-else class="comments__login">登录后参与讨论 <RouterLink class="btn btn-primary btn-sm" :to="{ path: '/login', query: { redirect: route.fullPath } }">去登录</RouterLink></div>
     <div v-if="loading" class="comments__state">正在加载评论…</div>
     <div v-else-if="failed" class="comments__state">评论加载失败<button class="text-button" type="button" @click="load(1)">重试</button></div>
     <div v-else-if="comments.length" class="comments__list">
@@ -58,16 +58,17 @@ watch(() => authState.user?.id, () => { content.value = '' })
 onMounted(() => load(1))
 </script>
 <style scoped>
-.comments { margin-top: 2rem; padding: clamp(1rem, 3vw, 1.6rem); }
-.comments__head { display:flex; align-items:end; justify-content:space-between; gap:1rem; margin-bottom:1.25rem; }
-.comments__head h2 { margin-top:.45rem; font-size:clamp(1.25rem, 3vw, 1.75rem); }
+.comments { margin-top: 3rem; }
+.comments__head { display:flex; align-items:center; gap:12px; margin-bottom:1.25rem; }
+.comments__head > svg { color: var(--accent); }
+.comments__head h2 { font-size:clamp(1.5rem, 3vw, 1.9rem); }
 .comments__count,.comments__form-foot,.comments__meta { color:var(--fg-subtle); font-size:12px; }
 .comments__form { padding:1rem; border:1px solid var(--line); border-radius:var(--r-md); background:var(--surface); }
 .comments__form textarea { width:100%; resize:vertical; min-height:82px; padding:.75rem; color:var(--fg); background:transparent; border:0; outline:0; font:inherit; }
 .comments__form textarea::placeholder { color:var(--fg-faint); }
 .comments__form-foot { display:flex; align-items:center; justify-content:space-between; padding-top:.55rem; border-top:1px solid var(--line); }
-.comments__login { padding:1rem; color:var(--fg-muted); border-radius:var(--r-md); background:var(--surface); }
-.comments__login a,.text-button { color:var(--accent); }
+.comments__login { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:1rem 1.2rem; color:var(--fg-muted); border:1px solid var(--line); border-radius:20px; background:var(--bg-elevated); font-size:14px; }
+.text-button { color:var(--accent); }
 .comments__list { margin-top:.4rem; }
 .comments__item { display:flex; gap:.8rem; padding:1rem 0; border-bottom:1px solid var(--line); }
 .comments__avatar { flex:none; display:grid; place-items:center; width:38px; height:38px; border-radius:50%; color:var(--accent-ink); background:linear-gradient(145deg,var(--glow),var(--accent)); font-weight:600; }

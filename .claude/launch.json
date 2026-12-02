@@ -2,6 +2,48 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "server-client-ui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/panxiaoguang/Documents/GitHub/GoFilm/server && PORT=3601 go run ."],
+      "port": 3601
+    },
+    {
+      "name": "server-admin-ui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/panxiaoguang/Documents/GitHub/GoFilm/server && DB_DRIVER=sqlite DB_DSN='/private/tmp/claude-501/-Users-panxiaoguang-Documents-GitHub-GoFilm/5e348615-780f-402b-bf36-48bd9bef5652/scratchpad/admin-ui.db' UPLOAD_DIR='/private/tmp/claude-501/-Users-panxiaoguang-Documents-GitHub-GoFilm/5e348615-780f-402b-bf36-48bd9bef5652/scratchpad/upload' PORT=3641 go run ."],
+      "port": 3641
+    },
+    {
+      "name": "client-admin-ui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/panxiaoguang/Documents/GitHub/GoFilm/client && API_TARGET=http://127.0.0.1:3641 PORT=3640 npm run dev"],
+      "port": 3640
+    },
+    {
+      "name": "server-juliang-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd server && DB_DRIVER=sqlite DB_DSN='/private/tmp/claude-501/-Users-panxiaoguang-Documents-GitHub-GoFilm/1f1be28f-d48d-4a47-a910-5dddfe87c68e/scratchpad/juliang-verify.db' UPLOAD_DIR='/private/tmp/claude-501/-Users-panxiaoguang-Documents-GitHub-GoFilm/1f1be28f-d48d-4a47-a910-5dddfe87c68e/scratchpad/upload' PORT=3631 go run ."],
+      "port": 3631
+    },
+    {
+      "name": "client-juliang-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd client && API_TARGET=http://127.0.0.1:3631 PORT=3630 npm run dev"],
+      "port": 3630
+    },
+    {
+      "name": "server-page-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/panxiaoguang/Documents/GitHub/GoFilm/server && DB_DRIVER=sqlite DB_DSN='/private/tmp/claude-501/-Users-panxiaoguang--claude-spares-spare-0XCDDY/868c4e34-d1fc-490d-a4e6-69fb66ff4620/scratchpad/verify.db' UPLOAD_DIR='/private/tmp/claude-501/-Users-panxiaoguang--claude-spares-spare-0XCDDY/868c4e34-d1fc-490d-a4e6-69fb66ff4620/scratchpad/verify-upload' PORT=3621 go run ."],
+      "port": 3621
+    },
+    {
+      "name": "client-page-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/panxiaoguang/Documents/GitHub/GoFilm/client && API_TARGET=http://127.0.0.1:3621 PORT=3620 npm run dev"],
+      "port": 3620
+    },
+    {
       "name": "server-sqlite",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

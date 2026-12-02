@@ -32,7 +32,7 @@ func setupActivityTestDB(t *testing.T) {
 	}
 	db.Mdb = connection
 	db.Driver = "sqlite"
-	if err := db.Mdb.AutoMigrate(&system.User{}, &system.UserToken{}, &system.MovieDetail{}, &system.Comment{}, &system.Favorite{}, &system.WatchHistory{}); err != nil {
+	if err := db.Mdb.AutoMigrate(&system.User{}, &system.UserToken{}, &system.MovieDetail{}, &system.Comment{}, &system.Favorite{}, &system.WatchHistory{}, &system.SysConfig{}, &system.SlaveMovieInfo{}); err != nil {
 		t.Fatal(err)
 	}
 	movie := system.MovieDetail{

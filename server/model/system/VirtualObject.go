@@ -68,7 +68,7 @@ type SearchVo struct {
 
 // FilmDetailVo 添加影片对象
 type FilmDetailVo struct {
-	Id           int64    `json:"id"`           // 影片id
+	Id           int64    `json:"id,string"`           // 影片id
 	Cid          int64    `json:"cid"`          //分类ID
 	Pid          int64    `json:"pid"`          //一级分类ID
 	Name         string   `json:"name"`         //片名
@@ -115,13 +115,14 @@ type UserInfoVo struct {
 type PlayLinkVo struct {
 	Id       string     `json:"id"`
 	Name     string     `json:"name"`
+	PlayFrom string     `json:"playFrom"`
 	LinkList []PlayItem `json:"linkList"`
 }
 
 // MovieDetailVo 影片详情数据, 播放源合并版
 type MovieDetailVo struct {
-	Id          int64        `json:"id" gorm:"primaryKey"`      //影片Id
-	Mid         int64        `json:"mid"`                       //影片Id
+	Id          int64        `json:"id,string" gorm:"primaryKey"`      //影片Id
+	Mid         int64        `json:"mid,string"`                       //影片Id
 	Cid         int64        `json:"cid"`                       //分类ID
 	Pid         int64        `json:"pid"`                       //一级分类ID
 	Name        string       `json:"name"`                      //片名

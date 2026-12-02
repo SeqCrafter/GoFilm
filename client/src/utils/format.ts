@@ -33,4 +33,12 @@ const fmt = {
     }
 }
 
+// 采集简介只作为文本展示，不向页面注入远端 HTML。
+export const plainText = (value: unknown): string => {
+    const document = new DOMParser().parseFromString(String(value ?? ''), 'text/html')
+    document.querySelectorAll('script, style, iframe, object').forEach(node => node.remove())
+    document.querySelectorAll('br').forEach(node => node.replaceWith('\n'))
+    return (document.body.textContent || '').replace(/\s+/g, ' ').trim()
+}
+
 export {fmt}

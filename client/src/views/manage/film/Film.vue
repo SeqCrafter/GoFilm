@@ -1,29 +1,34 @@
 <template>
   <div class="page">
-    <UiPageHead eyebrow="Library" title="影视信息" desc="检索已入库影片, 单片重新采集或删除">
+    <UiPageHead title="影视信息">
       <RouterLink to="/admin/film/add" class="ui-btn ui-btn--primary">添加影片</RouterLink>
     </UiPageHead>
 
-    <form class="panel admin-filters" @submit.prevent="searchFilm">
-      <UiInput v-model="params.name" icon="search" placeholder="片名搜索" clearable/>
-      <UiSelect v-model="classId" :options="options.class" label-key="name" value-key="id" placeholder="影片分类"
-                filterable :empty-value="0" @change="changeClass"/>
-      <UiSelect v-model="params.plot" :options="options.Plot" label-key="Name" value-key="Value" placeholder="剧情筛选"
-                filterable/>
-      <UiSelect v-model="params.area" :options="options.Area" label-key="Name" value-key="Value" placeholder="地区筛选"/>
-      <UiSelect v-model="params.language" :options="options.Language" label-key="Name" value-key="Value"
-                placeholder="语言筛选"/>
-      <UiSelect v-model="params.year" :options="options.year" label-key="Name" value-key="Value" placeholder="上映年份"/>
-      <UiSelect v-model="params.remarks" :options="options.remarks" label-key="Name" value-key="Value"
-                placeholder="更新状态"/>
-      <UiDateRange v-model="dateGroup" class="is-wide"/>
+    <form class="panel admin-filters admin-filters--film" @submit.prevent="searchFilm">
+      <UiInput v-model="params.name" icon="search" placeholder="搜索影片名称" aria-label="影片名称" clearable/>
+      <UiSelect v-model="classId" :options="options.class" label-key="name" value-key="id" placeholder="全部分类"
+                aria-label="影片分类" filterable :empty-value="0" @change="changeClass"/>
+      <UiSelect v-model="params.year" :options="options.year" label-key="Name" value-key="Value" placeholder="全部年份" aria-label="上映年份"/>
+      <UiSelect v-model="params.remarks" :options="options.remarks" label-key="Name" value-key="Value" placeholder="全部更新状态" aria-label="更新状态"/>
       <div class="admin-filters__actions">
         <UiButton variant="primary" icon="search" native-type="submit">查询</UiButton>
         <UiButton @click="resetFilter">重置</UiButton>
       </div>
+      <div v-show="advancedOpen" id="film-advanced-filters" class="admin-filters__more">
+        <UiSelect v-model="params.plot" :options="options.Plot" label-key="Name" value-key="Value" placeholder="全部剧情" aria-label="剧情" filterable/>
+        <UiSelect v-model="params.area" :options="options.Area" label-key="Name" value-key="Value" placeholder="全部地区" aria-label="地区"/>
+        <UiSelect v-model="params.language" :options="options.Language" label-key="Name" value-key="Value" placeholder="全部语言" aria-label="语言"/>
+        <UiDateRange v-model="dateGroup"/>
+      </div>
     </form>
 
-    <UiTable :columns="columns" :data="list" row-key="ID" :loading="loading" max-height="calc(100vh - 420px)"
+    <div class="admin-list-head">
+      <span class="admin-list-head__title">影片列表<span class="admin-list-head__count">共 {{ page.total }} 部</span></span>
+      <button class="admin-filter-toggle" type="button" :aria-expanded="advancedOpen" aria-controls="film-advanced-filters" @click="advancedOpen = !advancedOpen">
+        {{ advancedOpen ? '收起筛选' : '更多筛选' }}<span v-if="advancedCount">（{{ advancedCount }}）</span>
+      </button>
+    </div>
+    <UiTable :columns="columns" :data="list" row-key="ID" :loading="loading" :max-height="advancedOpen ? 'calc(100vh - 390px)' : 'calc(100vh - 300px)'"
              empty-text="没有符合条件的影片">
       <template #cell-index="{ index }">
         <span class="admin-mono subtle">{{ serialNum(index) }}</span>
@@ -54,9 +59,9 @@
       </template>
       <template #cell-actions="{ row }">
         <span class="admin-actions">
-          <UiButton circle size="sm" icon="external" title="前台查看" @click="viewFilm(row.mid)"/>
-          <UiButton circle size="sm" variant="success" icon="refresh" title="重新采集" @click="updateFilm(row.mid)"/>
-          <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delFilm(row)"/>
+          <UiButton circle size="sm" icon="external" title="前台查看" @click="viewFilm(row.mid)"><span class="admin-action-label">查看</span></UiButton>
+          <UiButton circle size="sm" variant="success" icon="refresh" title="重新采集" @click="updateFilm(row.mid)"><span class="admin-action-label">重采</span></UiButton>
+          <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delFilm(row)"><span class="admin-action-label">删除</span></UiButton>
         </span>
       </template>
     </UiTable>
@@ -70,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiGet } from '@/utils/request'
 import { fmt } from '@/utils/format'
 import { toast } from '@/utils/toast'
@@ -100,6 +105,8 @@ const list = ref<any[]>([])
 const page = reactive({ current: 1, pageCount: 0, pageSize: 10, total: 0 })
 const params = reactive(blankParams())
 const dateGroup = ref<string[]>([])
+const advancedOpen = ref(false)
+const advancedCount = computed(() => [params.plot, params.area, params.language, dateGroup.value.some(Boolean)].filter(Boolean).length)
 const classId = ref(0)
 const options = reactive<Record<string, any[]>>({ class: [], Plot: [], Area: [], Language: [], year: [], remarks: [] })
 // 每个一级分类对应的 剧情/地区/语言 选项, key 为一级分类 id

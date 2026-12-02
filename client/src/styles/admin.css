@@ -1,93 +1,115 @@
-/* ---------------------------------------------------------------
-   管理后台页面公共布局 (随后台路由按需加载)
-   --------------------------------------------------------------- */
-
-/* 筛选条: 自适应网格 */
-.admin-filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: .65rem;
-    padding: 1rem;
-    margin-bottom: 1rem;
+/* 后台专用工作台样式：不改前台的排版与组件外观。 */
+.manage-home,
+body:has(.manage-home) .ui-dialog,
+body:has(.manage-home) .ui-confirm,
+body:has(.manage-home) .ui-popper {
+    --font-display: var(--font-sans);
+    --fg-faint: var(--fg-subtle);
+    --r-xs: 6px;
+    --r-sm: 8px;
+    --r-md: 12px;
+    font-size: 14px;
+    line-height: 1.6;
 }
-
-.admin-filters .is-wide {
-    grid-column: span 2;
+/* 保留金色系，浅色强调色略加深，让小字号按钮文字达到 4.5:1。 */
+:root:not([data-mode="dark"]) .manage-home,
+:root:not([data-mode="dark"]) body:has(.manage-home) :is(.ui-dialog, .ui-confirm, .ui-popper) {
+    --accent: #946A16;
 }
-
-.admin-filters__actions {
-    display: flex;
-    gap: .5rem;
+/* 暗色下提高语义色亮度，保证状态标签与危险操作可读。 */
+[data-mode="dark"] .manage-home,
+[data-mode="dark"] body:has(.manage-home) :is(.ui-dialog, .ui-confirm, .ui-popper) {
+    --success: #71C99C;
+    --warning: #E0B561;
+    --danger: #EF968A;
+    --info: #8BB5EF;
 }
+[data-mode="dark"] body:has(.manage-home) :is(.ui-btn--success, .ui-btn--danger):hover:not(:disabled) { color: var(--accent-ink); }
+/* 浮层被 Teleport 到 body，用后台容器存在性限定，不污染前台。 */
+body:has(.manage-home) .ui-dialog { align-items: center; padding: 24px 16px; }
+body:has(.manage-home) .ui-dialog__box { display: flex; flex-direction: column; max-height: calc(100dvh - 48px); border-radius: 14px; }
+body:has(.manage-home) .ui-dialog__head,
+body:has(.manage-home) .ui-dialog__foot { flex-shrink: 0; }
+body:has(.manage-home) .ui-dialog__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+body:has(.manage-home) :is(.ui-dialog, .ui-confirm) .ui-btn { border-radius: 8px; }
+body:has(.manage-home) .ui-dialog .ui-control { border-radius: 8px; }
+.manage-home .page { min-width: 0; }
+.manage-home .ui-page-head { align-items: center; gap: 12px; margin-bottom: 20px; }
+.manage-home .ui-page-head .eyebrow { display: none; }
+.manage-home .ui-page-head__title { margin: 0; font-family: var(--font-sans); font-size: 22px; font-weight: 650; line-height: 1.35; letter-spacing: 0; }
+.manage-home .ui-page-head__desc { margin-top: 5px; font-size: 13px; line-height: 1.6; }
+.manage-home .ui-page-head__actions { align-items: center; }
+.manage-home .ui-btn { border-radius: var(--r-sm); font-size: 13px; --btn-h: 36px; }
+.manage-home .ui-btn--sm { --btn-h: 30px; font-size: 12px; }
+.manage-home .ui-btn--circle { border-radius: 6px; }
+.manage-home .admin-actions .ui-btn:not(:hover) { border-color: transparent; background: transparent; }
+.manage-home .ui-control { border-radius: var(--r-sm); }
+.manage-home .panel.admin-filters { border: 0; box-shadow: none; border-radius: var(--r-md); background: var(--bg-elevated); }
+.manage-home .ui-table { border-radius: var(--r-md); }
+.manage-home .ui-table table { font-size: 13px; }
+.manage-home .ui-table th { padding: 12px 16px; font-size: 12px; letter-spacing: 0; background: var(--surface); color: var(--fg-subtle); }
+.manage-home .ui-table td { padding: 13px 16px; }
+.manage-home .ui-table__empty { padding: 64px 16px; color: var(--fg-subtle); }
+.manage-home .ui-table__scroll { scrollbar-gutter: stable; }
+.manage-home .ui-tag { border-radius: 5px; }
 
-/* 表格下方操作区 */
-.admin-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .75rem;
-    margin-top: 1rem;
+.admin-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: center; gap: 12px; padding: 16px; margin-bottom: 16px; }
+.admin-filters .is-wide { grid-column: span 2; }
+.admin-filters__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-filters--users { grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(140px, 1fr)) auto; }
+.admin-filters--film { grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(130px, 1fr)) auto; }
+.admin-filters__more { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)) minmax(260px, 1.5fr); gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.admin-filter-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-subtle); padding: 4px 0; }
+.admin-filter-toggle:hover { color: var(--accent); }
+.admin-list-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 2px 10px; font-size: 13px; }
+.admin-list-head__title { font-weight: 600; color: var(--fg); }
+.admin-list-head__count { margin-left: 8px; font-weight: 400; color: var(--fg-subtle); font-variant-numeric: tabular-nums; }
+.admin-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; font-size: 12px; }
+.admin-toolbar__group { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-actions { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.admin-action-label { display: none; }
+.admin-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+.admin-form > .ui-field + .ui-field { margin-top: 0; }
+.admin-form .is-full { grid-column: 1 / -1; }
+.admin-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+.admin-inline { display: flex; gap: 8px; width: 100%; }
+.admin-inline > .ui-control { flex: 1 1 auto; }
+.admin-thumb { display: block; border-radius: var(--r-xs); background: var(--surface-2); object-fit: cover; cursor: zoom-in; }
+.admin-note { margin-top: 12px; color: var(--fg-subtle); font-size: 12px; line-height: 1.6; }
+.admin-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px; border-radius: var(--r-sm); color: var(--danger); background: color-mix(in srgb, var(--danger) 7%, var(--bg-elevated)); font-size: 13px; }
+
+@media (max-width: 1200px) {
+    .admin-filters--film { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .admin-filters--users { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-filters__more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.admin-toolbar__group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-}
-
-/* 表格行内的操作按钮 */
-.admin-actions {
-    display: inline-flex;
-    gap: .35rem;
-}
-
-/* 表单两列网格 */
-.admin-form {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .95rem 1.5rem;
-}
-
-.admin-form > .ui-field + .ui-field {
-    margin-top: 0;
-}
-
-.admin-form .is-full {
-    grid-column: 1 / -1;
-}
-
-.admin-mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12.5px;
-}
-
-/* 输入框 + 上传按钮并排 */
-.admin-inline {
-    display: flex;
-    gap: .5rem;
-    width: 100%;
-}
-
-.admin-inline > .ui-control {
-    flex: 1 1 auto;
-}
-
-/* 缩略图 */
-.admin-thumb {
-    display: block;
-    border-radius: var(--r-xs);
-    background: var(--surface-2);
-    object-fit: cover;
-    cursor: zoom-in;
-}
-
 @media (max-width: 720px) {
-    .admin-form {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .admin-filters .is-wide {
-        grid-column: auto;
-    }
+    .admin-form { grid-template-columns: minmax(0, 1fr); }
+    .admin-filters, .admin-filters--film, .admin-filters--users { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+    .admin-filters .is-wide { grid-column: auto; }
+    .admin-filters__more { grid-template-columns: minmax(0, 1fr); }
+    .manage-home .ui-page-head__title { font-size: 20px; }
+    .manage-home .ui-page-head__actions { width: 100%; }
+    .manage-home .ui-table td { padding: 8px 14px; gap: 12px; overflow-wrap: anywhere; }
+    .manage-home .ui-table td > * { min-width: 0; max-width: 100%; }
+    .manage-home .ui-table .admin-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .manage-home .ui-table td::before { color: var(--fg-subtle); }
+    .manage-home .ui-table__scroll { max-height: none !important; }
+    .manage-home .ui-table__empty { padding: 48px 14px; }
+    .manage-home .ui-btn { min-height: 36px; }
+    .manage-home .admin-actions .ui-btn { min-width: 36px; }
+    .manage-home .admin-action-label { display: inline; }
+    .manage-home .admin-actions .ui-btn:has(.admin-action-label) { width: auto; padding-inline: 6px; }
+    .admin-toolbar { align-items: flex-start; }
+    .manage-home .ui-pagination { flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+    .manage-home .ui-control__native,
+    body:has(.manage-home) .ui-dialog .ui-control__native,
+    body:has(.manage-home) .ui-popper input { font-size: 16px; }
+    body:has(.manage-home) .ui-dialog { padding: 16px; }
+    body:has(.manage-home) .ui-dialog__box { max-height: calc(100dvh - 32px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .manage-home *, .manage-home *::before, .manage-home *::after { transition-duration: .01ms !important; }
 }

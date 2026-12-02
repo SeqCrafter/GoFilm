@@ -171,7 +171,9 @@ const openEdit = (row: any) => {
 const save = () => {
   const b = banner.value
   if (!b.name.trim()) return toast.error('影片名称不能为空')
-  const payload = { ...b, mid: Number(b.mid) || 0 }
+  const mid = String(b.mid || '0').trim()
+  if (!/^\d+$/.test(mid) || BigInt(mid) > 9223372036854775807n) return toast.error('影片 ID 格式无效')
+  const payload = { ...b, mid }
   const url = dialog.isEdit ? '/manage/banner/update' : '/manage/banner/add'
   dialog.saving = true
   ApiPost(url, payload).then((resp: any) => {

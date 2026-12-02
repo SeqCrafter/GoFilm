@@ -1,20 +1,36 @@
 <template>
-  <div class="play">
-    <div class="shell play__inner">
-      <div class="play__stage"><div id="player-full" ref="playerContainer" class="play__player-container"/><div v-if="!currentUrl && loaded" class="play__placeholder"><p>暂无可用播放地址</p></div></div>
-      <div class="play__bar">
-        <div class="play__info"><RouterLink class="play__title" :to="{ path: '/vod/detail', query: { id: String(detail.mid) } }">{{ detail.name }}<span v-if="current.episode" class="play__episode">{{ current.episode }}</span></RouterLink><div class="play__meta"><span v-if="detail.cName">{{ detail.cName }}</span><span v-if="detail.year">{{ detail.year }}</span><span v-if="detail.area">{{ detail.area }}</span><span v-if="detail.remarks">{{ detail.remarks }}</span></div></div>
-        <div class="play__controls"><button class="chip" type="button" :class="{ 'is-active': autoplay }" @click="toggleAutoplay">{{ autoplay ? '自动连播' : '手动播放' }}</button><button class="chip" type="button" :disabled="!hasNext" @click="nextEpisode">下一集</button><button class="chip" type="button" :class="{ 'is-active': favorite }" @click="toggleFavorite">{{ favorite ? '已收藏' : '收藏' }}</button><ShareButton v-if="detail.mid" :url="shareLink" :title="detail.name"/></div>
+  <div class="play" :class="{ 'is-theater': theater }">
+    <div class="play__cinema" data-mode="dark">
+      <div class="shell">
+        <nav class="play__breadcrumb" aria-label="当前位置"><RouterLink to="/">首页</RouterLink><span>/</span><RouterLink :to="`/vod/type/${detail.pid || 1}`">{{ detail.cName || '片库' }}</RouterLink><span>/</span><RouterLink :to="detailLocation">{{ detail.name || '加载中' }}</RouterLink><span>/</span><span>{{ current.episode }}</span></nav>
+        <div class="play__layout">
+          <div class="play__main">
+            <div class="play__stage"><iframe v-if="iframeSrc" :key="iframeSrc" :src="iframeSrc" class="play__player-container" title="巨量播放器" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen/><div v-else class="play__placeholder"><p>{{ loaded ? '暂无可用播放地址' : '正在加载播放器…' }}</p></div></div>
+            <div class="play__bar">
+              <div class="play__info"><RouterLink class="play__title" :to="detailLocation">{{ detail.name }}<span v-if="current.episode" class="play__episode">{{ current.episode }}</span></RouterLink><div class="play__meta"><span v-if="detail.year">{{ detail.year }}</span><span v-if="detail.area">{{ detail.area }}</span><span v-if="detail.cName">{{ detail.cName }}</span><span v-if="detail.remarks">{{ detail.remarks }}</span><span v-if="sourceName">· {{ sourceName }}</span></div></div>
+              <div class="play__controls"><button class="chip play__next" type="button" :disabled="!hasNext" @click="nextEpisode">下一集 ›</button><button class="chip" type="button" :aria-pressed="favorite" @click="toggleFavorite"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" :fill="favorite ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5"/></svg>{{ favorite ? '已收藏' : '收藏' }}</button><ShareButton v-if="detail.mid" :url="shareLink" :title="detail.name"/><button class="chip" type="button" :aria-pressed="theater" aria-label="切换影院模式" @click="theater = !theater"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 7h18v13H3zM8 2l4 5 4-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>{{ theater ? '退出影院' : '影院模式' }}</button><button class="chip" type="button" aria-label="播放报错" @click="reportOpen = true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 21V3c5-4 11 5 16 0v11c-5 5-11-4-16 0" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>报错</button></div>
+            </div>
+          </div>
+          <aside class="play__sidebar" aria-label="选集播放"><div class="play__sidebar-head"><RouterLink :to="detailLocation">{{ detail.name }}</RouterLink><span>{{ detail.remarks }}</span></div><EpisodePicker compact picker-id="play" :sources="sources" :active-source="activeSource" :current-index="currentIndex" @source="changeSource" @episode="playEpisode"/></aside>
+        </div>
       </div>
-      <section class="play__episodes section"><div class="play__episodes-head"><div><span class="eyebrow">Episodes</span><h2 class="display-md play__episodes-title">播放列表</h2></div><input v-model="episodeQuery" class="play__search" type="search" placeholder="搜索集数"/></div><div v-if="sources.length > 1" class="play__tabs"><button v-for="s in sources" :key="s.id" type="button" class="chip" :class="{ 'is-active': String(s.id) === String(activeSource) }" @click="changeSource(s.id)">{{ s.name }}</button></div><div v-if="filteredEpisodes.length" class="play__grid"><button v-for="(e, i) in filteredEpisodes" :key="i" type="button" class="play__item" :class="{ 'is-active': episodeIndex(i) === currentIndex }" @click="playEpisode(episodeIndex(i))">{{ e.episode }}</button></div><EmptyState v-else text="暂无选集信息"/></section>
-      <section v-if="detail.content" class="play__story panel"><h3 class="play__story-title">剧情简介</h3><p class="play__story-text" v-html="detail.content"/></section>
-      <FilmComments v-if="detail.mid" :mid="detail.mid" :episode="currentIndex < 0 ? 0 : currentIndex"/>
-      <section v-if="relate.length" class="section"><SectionHeader title="猜你喜欢" eyebrow="More Like This" :to="`/vod/type/${detail.pid || 1}`"/><PosterRail :list="relate"/></section>
     </div>
+    <div class="shell play__below">
+      <div>
+        <section v-if="description" class="play__story"><h2>剧情简介</h2><p>{{ description }}</p><RouterLink :to="detailLocation">查看完整详情 ›</RouterLink></section>
+        <FilmComments v-if="detail.mid" :mid="detail.mid" :episode="currentIndex < 0 ? 0 : currentIndex"/>
+      </div>
+      <aside class="play__related">
+        <RouterLink v-if="detail.mid" class="play__card panel" :to="detailLocation"><img v-if="detail.picture" :src="detail.picture" :alt="detail.name"/><div><h3>{{ detail.name }}</h3><p>主演：{{ detail.actor || '暂无信息' }}</p><span v-if="detail.updateTime">更新于 {{ detail.updateTime }}</span></div></RouterLink>
+        <h3 v-if="relate.length" class="play__related-title">相关推荐</h3><RouterLink v-for="film in relate.slice(0, 6)" :key="film.mid" class="play__recommendation" :to="{ path: '/vod/detail', query: { id: film.mid } }"><img :src="film.picture" :alt="film.name" loading="lazy"/><div><p>{{ film.name }}</p><span>{{ film.remarks }}</span></div></RouterLink>
+      </aside>
+    </div>
+    <section v-if="relate.length" class="shell section"><SectionHeader title="猜你喜欢" eyebrow="More Like This" :to="`/vod/type/${detail.pid || 1}`"/><PosterRail :list="relate"/></section>
+    <UiDialog v-model="reportOpen" title="播放报错" width="480px"><p>影片：{{ detail.name }} {{ current.episode }} · {{ sourceName }}</p><p class="play__report-hint">播放失败时可先尝试切换线路。问题会附带当前影片、集数和线路信息。</p><textarea v-model="reportText" class="play__report-input" maxlength="1000" placeholder="请描述遇到的问题（如无法播放、卡顿、音画不同步）" aria-label="问题描述"/><template #footer><button class="btn btn-ghost" type="button" @click="reportOpen = false">取消</button><button class="btn btn-primary" type="button" :disabled="reporting" @click="submitReport">{{ reporting ? '提交中…' : '提交反馈' }}</button></template></UiDialog>
   </div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiGet } from '@/utils/request'
 import { authState, getToken } from '@/utils/token'
@@ -24,46 +40,54 @@ import { mediaApi, playUrl } from '@/utils/userMedia'
 import { toast } from '@/utils/toast'
 import SectionHeader from '@/components/media/SectionHeader.vue'
 import PosterRail from '@/components/media/PosterRail.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
+import EpisodePicker from '@/components/media/EpisodePicker.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
+import { plainText } from '@/utils/format'
 import FilmComments from '@/components/media/FilmComments.vue'
 import ShareButton from '@/components/media/ShareButton.vue'
-import Player, { Events } from 'xgplayer'
-import 'xgplayer/dist/index.min.css'
-import HlsPlugin from 'xgplayer-hls'
+import { juliangPlayerUrl } from '@/utils/juliangPlayer'
 const route = useRoute(); const router = useRouter()
-const loaded = ref(false); const autoplay = ref(true); const episodeQuery = ref(''); const activeSource = ref<string | number>(''); const current = ref<Record<string, any>>({}); const currentUrl = ref(''); const detail = ref<Record<string, any>>({}); const relate = ref<any[]>([]); const favorite = ref(false)
-const playerContainer = ref<HTMLElement | null>(null); let player: Player | null = null; let loadSeq = 0; let saveTimer: ReturnType<typeof setInterval> | null = null; let currentGeneration = 0
+const theater = ref(false)
+const reportOpen = ref(false)
+const reportText = ref('')
+const reporting = ref(false)
+const loaded = ref(false); const activeSource = ref<string | number>(''); const current = ref<Record<string, any>>({}); const currentUrl = ref(''); const detail = ref<Record<string, any>>({}); const relate = ref<any[]>([]); const favorite = ref(false)
+let loadSeq = 0
 const sources = computed<any[]>(() => Array.isArray(detail.value.list) ? detail.value.list : [])
+const currentPlayFrom = computed(() => sources.value.find(s => String(s.id) === String(activeSource.value))?.playFrom || '')
+const iframeSrc = computed(() => juliangPlayerUrl(currentUrl.value, currentPlayFrom.value))
 const currentEpisodes = computed<any[]>(() => { const s = sources.value.find((x) => String(x.id) === String(activeSource.value)) || sources.value[0]; return Array.isArray(s?.linkList) ? s.linkList : [] })
-const filteredEpisodes = computed(() => { const kw = episodeQuery.value.trim(); return kw ? currentEpisodes.value.filter((e) => String(e.episode ?? '').includes(kw)) : currentEpisodes.value })
-const episodeIndex = (i: number) => currentEpisodes.value.indexOf(filteredEpisodes.value[i])
+const description = computed(() => plainText(detail.value.content))
+const detailLocation = computed(() => ({ path: '/vod/detail', query: { id: String(detail.value.mid) } }))
+const sourceName = computed(() => sources.value.find(source => String(source.id) === String(activeSource.value))?.name || '')
+const submitReport = async () => {
+  if (!isLoggedIn()) { toast.info('登录后即可提交报错'); return }
+  if (!reportText.value.trim()) { toast.info('请先填写问题描述'); return }
+  const content = `[播放报错] ${sourceName.value} ${current.value.episode || ''}：${reportText.value.trim()}`
+  if (Array.from(content.trim()).length > 1000) { toast.info('报错内容过长，请缩短描述（含线路及集数最多 1000 字）'); return }
+  reporting.value = true
+  try {
+    await mediaApi.comment(detail.value.mid, Math.max(0, currentIndex.value), content)
+    toast.success('报错已提交至评论区，管理员可查看处理')
+    reportOpen.value = false; reportText.value = ''
+  } catch { /* 请求层提示错误 */ } finally { reporting.value = false }
+}
 const currentIndex = computed(() => currentEpisodes.value.findIndex((e) => e.link === currentUrl.value))
 const hasNext = computed(() => currentIndex.value >= 0 && currentIndex.value < currentEpisodes.value.length - 1)
 const shareLink = computed(() => playUrl(detail.value.mid, activeSource.value, currentIndex.value < 0 ? 0 : currentIndex.value))
 const isLoggedIn = () => Boolean(getToken()?.value)
-// 播放器的记录归属独立于页面选集状态，避免切源、切片时把旧进度写到新一集。
+// 官方 iframe 没有公开进度/结束事件协议，只记录站内选中的集数。
+// 不读取跨域 DOM，也不伪造精确进度；播放器内部选集不回写本站。
 let playingEntry: HistoryEntry | null = null
 let playingUser: number | undefined
-let pendingResume = 0
 let historyWrites: Promise<unknown> = Promise.resolve()
 let disposed = false
-const stopPlayer = () => {
-  currentGeneration++
-  playingEntry = null
-  if (saveTimer) { clearInterval(saveTimer); saveTimer = null }
-  if (player) { const old = player; player = null; old.destroy() }
-}
-const finiteSeconds = (value: unknown) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0
-const playerPosition = () => {
-  const duration = finiteSeconds(player?.duration)
-  const progress = pendingResume || finiteSeconds(player?.currentTime)
-  return { progress: duration > 0 ? Math.min(progress, duration) : progress, duration }
-}
+const stopPlayer = () => { playingEntry = null; currentUrl.value = '' }
 const saveServerHistory = () => {
   if (!isLoggedIn() || !playingEntry || playingUser !== authState.user?.id) return historyWrites
-  const entry = { ...playingEntry, ...playerPosition() }
+  const entry = { ...playingEntry }
   const owner = playingUser
-  // 串行保存同一播放器的快照，防止旧集的慢请求覆盖新集记录。
+  // 串行保存快照，防止旧集的慢请求覆盖新集记录。
   historyWrites = historyWrites.catch(() => undefined).then(async () => {
     if (!isLoggedIn() || owner !== authState.user?.id) return
     try { await mediaApi.saveHistory(entry) } catch { /* 记录保存失败不打断播放 */ }
@@ -75,41 +99,23 @@ const saveCookieHistory = () => {
   try { const raw = cookieUtil.getCookie(COOKIE_KEY_MAP.FILM_HISTORY); const history = raw ? JSON.parse(raw) : {}; history[String(detail.value.mid)] = { name: detail.value.name, picture: detail.value.picture, link: shareLink.value, episode: current.value.episode || '播放', timeStamp: Date.now() }; cookieUtil.setCookie(COOKIE_KEY_MAP.FILM_HISTORY, JSON.stringify(history)) } catch { /* malformed legacy cookie is ignored */ }
 }
 const saveHistory = () => { if (isLoggedIn()) void saveServerHistory(); else saveCookieHistory() }
-const setupPlayer = async (url: string, resume = 0) => {
-  stopPlayer()
-  const generation = currentGeneration
-  const entry: HistoryEntry = { mid: detail.value.mid, sourceId: String(activeSource.value), episodeIndex: currentIndex.value, episode: String(current.value.episode || ''), progress: 0, duration: 0 }
-  await nextTick()
-  const container = playerContainer.value
-  if (disposed || generation !== currentGeneration || !container || !url) return
-  pendingResume = finiteSeconds(resume)
-  playingEntry = entry
+const setupPlayer = (url: string) => {
+  currentUrl.value = url
+  playingEntry = iframeSrc.value ? { mid: detail.value.mid, sourceId: String(activeSource.value), episodeIndex: currentIndex.value, episode: String(current.value.episode || ''), progress: 0, duration: 0 } : null
   playingUser = authState.user?.id
-  player = new Player({ el: container, url, autoplay: autoplay.value, fluid: true, lang: 'zh', playbackRate: [0.75, 1, 1.25, 1.5, 2], plugins: /\.m3u8(?:[?#]|$)/i.test(url) ? [HlsPlugin] : [], customStyle: { progressColor: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#9C7018' } })
-  const seek = () => {
-    if (generation !== currentGeneration || !player || pendingResume <= 0) return
-    try { player.currentTime = player.duration > 0 ? Math.min(pendingResume, Math.max(0, player.duration - 1)) : pendingResume; pendingResume = 0 } catch { /* 等待媒体就绪后重试 */ }
-  }
-  player.on(Events.LOADED_METADATA, seek)
-  player.on(Events.CANPLAY, seek)
-  player.on(Events.ENDED, () => { saveHistory(); if (autoplay.value && hasNext.value) void applyEpisode(currentIndex.value + 1) })
-  player.on(Events.PAUSE, saveHistory)
-  saveTimer = setInterval(saveHistory, 15000)
 }
-const applyEpisode = async (index: number, replace = true, resume = 0) => {
+const applyEpisode = async (index: number, replace = true) => {
   const ep = currentEpisodes.value[index]; if (!ep) return
-  if (player) saveHistory()
-  current.value = ep; currentUrl.value = ep.link
-  const seq = ++loadSeq
-  await setupPlayer(ep.link, resume)
-  if (seq !== loadSeq) return
+  if (playingEntry) saveHistory()
+  current.value = ep
+  ++loadSeq
+  setupPlayer(ep.link)
   saveHistory()
   if (replace) await router.replace({ path: '/vod/play', query: { id: String(detail.value.mid), sid: String(activeSource.value), ep: String(index) } })
 }
 const playEpisode = (index: number) => { if (index >= 0) void applyEpisode(index) }
 const changeSource = (id: string | number) => { activeSource.value = id; void applyEpisode(0) }
 const nextEpisode = () => { if (hasNext.value) void applyEpisode(currentIndex.value + 1) }
-const toggleAutoplay = () => { autoplay.value = !autoplay.value }
 const toggleFavorite = async () => { if (!isLoggedIn()) { toast.info('登录后即可收藏'); return } try { const result = await mediaApi.favorite(detail.value.mid, !favorite.value); favorite.value = result.favorite; toast.success(favorite.value ? '已加入收藏' : '已取消收藏') } catch { /* API layer reports failure */ } }
 const load = async () => {
   const seq = ++loadSeq
@@ -131,19 +137,16 @@ const load = async () => {
     if (requestedEp == null && history?.sourceId) { source = history.sourceId; activeSource.value = source; epIndex = Number(history.episodeIndex || 0) }
     if (!sources.value.some(s => String(s.id) === String(activeSource.value))) activeSource.value = sources.value[0]?.id || ''
     if (!currentEpisodes.value[epIndex]) epIndex = 0
-    const resumeRequested = route.query.resume === '1' || requestedEp == null
-    const resumeProgress = resumeRequested && history && String(history.sourceId) === String(activeSource.value) && Number(history.episodeIndex) === epIndex
-      ? Number(history.progress || 0) : 0
     loaded.value = true
-    if (currentEpisodes.value[epIndex]) await applyEpisode(epIndex, false, resumeProgress)
-    else if (currentUrl.value) { await setupPlayer(currentUrl.value, resumeProgress); saveHistory() }
+    if (currentEpisodes.value[epIndex]) await applyEpisode(epIndex, false)
+    else if (currentUrl.value) { setupPlayer(currentUrl.value); saveHistory() }
     if (isLoggedIn() && detail.value.mid) { try { favorite.value = (await mediaApi.checkFavorite(detail.value.mid)).favorite } catch { favorite.value = false } }
   } catch { loaded.value = true }
 }
 onMounted(load)
 watch(() => [route.query.id, route.query.sid, route.query.ep], (value, old) => {
   if (old && value.every((part, index) => part === old[index])) return
-  if (String(route.query.id) === String(detail.value.mid) && String(route.query.sid) === String(activeSource.value) && Number(route.query.ep) === currentIndex.value && player) return
+  if (String(route.query.id) === String(detail.value.mid) && String(route.query.sid) === String(activeSource.value) && Number(route.query.ep) === currentIndex.value && playingEntry) return
   saveHistory()
   void load()
 })
@@ -153,6 +156,46 @@ onMounted(() => document.addEventListener('visibilitychange', flushHistory))
 onBeforeUnmount(() => { disposed = true; loadSeq++; saveHistory(); stopPlayer(); document.removeEventListener('visibilitychange', flushHistory) })
 </script>
 <style scoped>
-.play { padding-top:1.5rem; }.play__stage { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:var(--r-lg); background:#0B0908; border:1px solid var(--line); box-shadow:var(--shadow-lg); }.play__player,.play__player-container { width:100%; height:100%; }.play__placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:rgb(255 255 255 / .5); }.play__bar { display:flex; align-items:flex-start; justify-content:space-between; gap:1.5rem; padding:1.1rem 0 0; flex-wrap:wrap; }.play__info { min-width:0; }.play__title { display:inline-flex; align-items:baseline; gap:.5rem; font:600 20px var(--font-display); color:var(--fg); }.play__episode { font:13px var(--font-sans); color:var(--accent); }.play__meta { display:flex; flex-wrap:wrap; gap:.75rem; margin-top:.35rem; font-size:13px; color:var(--fg-subtle); }.play__controls { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }.play__episodes-head { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; margin-bottom:1.25rem; flex-wrap:wrap; }.play__episodes-title { margin-top:.55rem; }.play__search { height:38px; width:200px; padding:0 1rem; font-size:13.5px; color:var(--fg); border-radius:var(--r-full); border:1px solid var(--line); background:var(--bg-elevated); outline:none; }.play__tabs { display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:1rem; }.play__grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:.55rem; }.play__item { height:44px; padding:0 .6rem; font-size:13px; color:var(--fg-muted); border-radius:var(--r-sm); border:1px solid var(--line); background:var(--bg-elevated); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }.play__item:hover { color:var(--accent); border-color:rgb(var(--glow-rgb) / .6); }.play__item.is-active { color:var(--accent-ink); background:var(--accent); border-color:var(--accent); }.play__story { margin-top:2rem; padding:1.5rem; }.play__story-title { margin-bottom:.75rem; font:600 18px var(--font-display); }.play__story-text { font-size:15px; line-height:1.75; color:var(--fg-muted); }
-@media (max-width:720px) { .play__search { width:100%; } }
+/* 播放器、标题操作栏和选集区共用深色背景，下方内容跟随全局日夜主题。 */
+.play__cinema { margin-top: -88px; padding: 104px 0 32px; background: var(--bg); color: var(--fg); }
+.play__breadcrumb { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 14px; color: var(--fg-subtle); font-size: 12px; }
+.play__layout { display: grid; grid-template-columns: minmax(0, 1fr) 352px; gap: 24px; align-items: stretch; }
+.play__main { min-width: 0; }
+.play__stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 20px; background: #000; }
+.play__player-container { display: block; width: 100%; height: 100%; border: 0; }
+.play__placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fg-subtle); }
+.play__bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-top: 18px; flex-wrap: wrap; }
+.play__title { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font: 600 24px/1.4 var(--font-sans); color: var(--fg); overflow-wrap: anywhere; }
+.play__episode { font: 14px var(--font-sans); color: var(--fg-muted); }
+.play__meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 7px; font-size: 13px; color: var(--fg-subtle); }
+.play__controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.play__controls .chip { min-height: 44px; font-size: 13px; padding-inline: 10px; }
+.play__controls :deep(.share__trigger) { color: var(--fg-muted); }
+.play__next { border-color: var(--line-strong); background: var(--bg-elevated); }
+.play__next:disabled { opacity: .4; cursor: not-allowed; }
+.play__sidebar { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-elevated); overflow: hidden; }
+.play__sidebar-head { position: relative; display: flex; flex-direction: column; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.play__sidebar-head > span { color: var(--fg-subtle); font-size: 12px; }
+.play__below { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; padding-top: 64px; }
+.play__story h2 { font: 500 21px var(--font-display); }
+.play__story > p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 12px; font-size: 14px; line-height: 1.8; color: var(--fg-muted); }
+.play__story > a { display: inline-block; margin-top: 12px; font-size: 13px; color: var(--accent); }
+.play__card { display: flex; gap: 16px; padding: 16px; }
+.play__card > img { width: 80px; height: 140px; flex-shrink: 0; object-fit: cover; border-radius: 10px; }
+.play__card > div { min-width: 0; }
+.play__card h3 { font-size: 14px; margin: 2px 0 8px; }
+.play__card p { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.4; color: var(--fg-subtle); }
+.play__card span { display: block; margin-top: 6px; font-size: 12px; color: var(--fg-faint); }
+.play__related-title { font-size: 14px; margin: 22px 0 12px; }
+.play__recommendation { display: flex; gap: 12px; margin-top: 12px; }
+.play__recommendation img { width: 64px; height: 96px; object-fit: cover; border-radius: 7px; }
+.play__recommendation p { font-size: 14px; }
+.play__recommendation span { font-size: 12px; color: var(--fg-subtle); }
+.play__report-hint { margin: 12px 0; font-size: 13px; color: var(--fg-subtle); }
+.play__report-input { width: 100%; min-height: 110px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: 16px; resize: vertical; }
+.is-theater .play__layout { grid-template-columns: minmax(0, 1fr); }
+.is-theater .play__sidebar { display: none; }
+@media (max-width: 1100px) { .play__layout { grid-template-columns: minmax(0, 1fr) 310px; gap: 16px; }.play__below { grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; } }
+@media (max-width: 900px) { .play__layout, .play__below { grid-template-columns: minmax(0, 1fr); }.play__sidebar { margin-top: 8px; }.play__related { display: none; }.play__below { padding-top: 32px; }.play__bar { gap: 12px; } }
+@media (max-width: 640px) { .play__cinema { margin-top: -72px; padding-top: 88px; }.play__stage { border-radius: 12px; }.play__title { font-size: 23px; }.play__controls { gap: 0; }.play__controls .chip { padding-inline: 8px; } }
 </style>

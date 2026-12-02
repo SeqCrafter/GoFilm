@@ -30,6 +30,8 @@ const FileUpload = () => import("../views/manage/file/FileUpload.vue");
 const SiteConfig = () => import("../views/manage/system/SiteConfig.vue");
 const Banners = () => import("../views/manage/system/Banners.vue");
 const TopicManage = () => import("../views/manage/system/TopicManage.vue");
+const UserManage = () => import("../views/manage/user/UserManage.vue");
+const CommentManage = () => import("../views/manage/comment/CommentManage.vue");
 import { getToken, isAdmin } from "../utils/token";
 
 // 管理后台独立地址, 与前台用户登录/注册分开
@@ -70,6 +72,8 @@ const routes = [
             { path: "system/webSite", component: SiteConfig },
             { path: "system/banners", component: Banners },
             { path: "system/topic", component: TopicManage },
+            { path: "user", component: UserManage },
+            { path: "comments", component: CommentManage },
             { path: "cron/index", component: CronManage },
             { path: "file/upload", component: FileUpload },
             { path: "film", component: Film },

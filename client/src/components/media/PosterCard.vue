@@ -1,5 +1,5 @@
 <template>
-  <article class="poster-card" @click="go">
+  <RouterLink class="poster-card" :to="{ path: '/vod/detail', query: { id: String(item.id) } }">
     <div class="poster-card__media">
       <img
           v-if="!failed"
@@ -27,12 +27,11 @@
 
     <h3 class="poster-card__title line-1">{{ item.name }}</h3>
     <p class="poster-card__meta line-1">{{ metaText }}</p>
-  </article>
+  </RouterLink>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 const props = defineProps<{
   item: Record<string, any>
@@ -41,7 +40,6 @@ const props = defineProps<{
   showClass?: boolean
 }>()
 
-const router = useRouter()
 const failed = ref(false)
 
 const score = computed(() => {
@@ -67,15 +65,11 @@ const metaText = computed(() => {
   return parts.join(' · ')
 })
 
-const go = () => {
-  const id = props.item?.id
-  if (!id) return
-  router.push({ path: '/vod/detail', query: { id: String(id) } })
-}
 </script>
 
 <style scoped>
 .poster-card {
+  display: block;
   width: 100%;
   cursor: pointer;
   transition: transform .26s var(--ease);

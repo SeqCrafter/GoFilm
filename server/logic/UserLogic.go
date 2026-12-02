@@ -23,6 +23,9 @@ func (ul *UserLogic) UserLogin(account, password string, requireAdmin bool) (tok
 	if u == nil || util.PasswordEncrypt(password, u.Salt) != u.Password {
 		return "", info, errors.New("账号或密码错误")
 	}
+	if u.Status != system.UserEnabled {
+		return "", info, errors.New("账号已被禁用，请联系管理员")
+	}
 	if requireAdmin && u.Role != system.RoleAdmin {
 		return "", info, errors.New("该账号没有后台管理权限")
 	}

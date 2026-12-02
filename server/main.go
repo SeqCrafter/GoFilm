@@ -42,5 +42,7 @@ func DefaultDataInit() {
 		SystemInit.BannersInit()
 	}
 	// 初始化影视来源列表信息, 并恢复定时任务
-	SystemInit.SpiderInit()
+	if err := SystemInit.SpiderInit(); err != nil {
+		panic(fmt.Errorf("采集源配置迁移失败, 未启动定时任务: %w", err))
+	}
 }

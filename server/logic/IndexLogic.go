@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"fmt"
 	"server/config"
 	"server/model/system"
 	"server/plugin/common/util"
@@ -18,7 +19,7 @@ import (
 type IndexLogic struct {
 }
 
-var IL *IndexLogic
+var IL = &IndexLogic{}
 
 // IndexPage 首页数据处理
 func (i *IndexLogic) IndexPage() map[string]interface{} {
@@ -236,10 +237,10 @@ func multipleSource(detail *system.MovieDetail) []system.PlayLinkVo {
 	// 主站点播放列表
 	master := system.GetCollectSourceListByGrade(system.MasterCollect)
 	if len(master) > 0 && len(detail.PlayList) > 0 {
-		l = append(l, system.PlayLinkVo{Id: master[0].Id, Name: master[0].Name, LinkList: detail.PlayList[0]})
+		l = append(l, playbackGroups(master[0].Id, master[0].Name, detail.PlayFrom, detail.PlayList)...)
 	} else if len(master) <= 0 && len(detail.PlayList) > 0 {
 		// 未配置主站点(例如手工添加的影片)时, 直接使用影片自身的播放源
-		l = append(l, system.PlayLinkVo{Id: "default", Name: "默认线路", LinkList: detail.PlayList[0]})
+		l = append(l, playbackGroups("default", "默认线路", detail.PlayFrom, detail.PlayList)...)
 	}
 	// 通过 name 以及 subTitle  生成 hash id  和 dbID 匹配次级站点播放信息
 	// 使用map 防止清洗后的id重复
@@ -269,9 +270,34 @@ func multipleSource(detail *system.MovieDetail) []system.PlayLinkVo {
 		if len(s.PlayList) <= 0 {
 			continue
 		}
-		l = append(l, system.PlayLinkVo{Id: s.Sid, Name: sMap[s.Sid].Name, LinkList: s.PlayList[0]})
+		// 迁移仅删除源配置, 旧 slave_infos 保留但不能复活成无名线路。
+		source, exists := sMap[s.Sid]
+		if !exists {
+			continue
+		}
+		l = append(l, playbackGroups(s.Sid, source.Name, s.PlayFrom, s.PlayList)...)
 	}
 	return l
+}
+
+// playbackGroups 保持第一组的历史线路 ID, 后续组使用稳定且唯一的 ID。
+func playbackGroups(id, name string, from system.FromList, groups system.MoviePlayList) []system.PlayLinkVo {
+	var result []system.PlayLinkVo
+	for idx, items := range groups {
+		if len(items) == 0 {
+			continue
+		}
+		groupID, groupName, playFrom := id, name, ""
+		if idx < len(from) {
+			playFrom = from[idx]
+		}
+		if idx > 0 {
+			groupID = fmt.Sprintf("%s:%d", id, idx)
+			groupName = fmt.Sprintf("%s / %s", name, playFrom)
+		}
+		result = append(result, system.PlayLinkVo{Id: groupID, Name: groupName, PlayFrom: playFrom, LinkList: items})
+	}
+	return result
 }
 
 // GetFilmsByTags 通过searchTag 返回满足条件的分页影片信息

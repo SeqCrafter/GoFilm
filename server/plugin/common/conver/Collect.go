@@ -3,6 +3,7 @@ package conver
 import (
 	"encoding/xml"
 	"log"
+	"net/url"
 	"server/config"
 	"server/model/collect"
 	"server/model/system"
@@ -108,10 +109,33 @@ func ConvertFilmDetail(detail collect.FilmDetail) system.MovieDetail {
 		Hits:        detail.VodHits,
 		Content:     detail.VodContent,
 	}
-	// 通过分割符切分播放源信息  PlaySeparator $$$
-	md.PlayFrom = strings.Split(detail.VodPlayFrom, detail.VodPlayNote)
-	// v2 只保留m3u8播放源
-	md.PlayList = GenFilmPlayList(detail.VodPlayURL, detail.VodPlayNote)
+	// vod_play_note 可为空; 每个来源与对应播放组一起过滤, 防止索引错位。
+	sep := detail.VodPlayNote
+	if sep == "" {
+		sep = "$$$"
+	}
+	from := strings.Split(detail.VodPlayFrom, sep)
+	for idx, group := range strings.Split(detail.VodPlayURL, sep) {
+		name := ""
+		if idx < len(from) {
+			name = from[idx]
+		}
+		var items []system.PlayItem
+		for _, item := range ConvertPlayUrl(group) {
+			u, err := url.Parse(item.Link)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				continue
+			}
+			// jlplayer 是完整播放器页, 不能按媒体扩展名过滤或改写 URL。
+			if name == "jlplayer" || name == "jlm3u8" || strings.Contains(u.Path, ".m3u8") || strings.Contains(u.Path, ".mp4") {
+				items = append(items, item)
+			}
+		}
+		if len(items) > 0 {
+			md.PlayFrom = append(md.PlayFrom, name)
+			md.PlayList = append(md.PlayList, items)
+		}
+	}
 	//md.DownloadList = GenFilmPlayList(detail.VodDownURL, detail.VodPlayNote)
 
 	return md
@@ -162,9 +186,10 @@ func ConvertPlayUrl(playUrl string) []system.PlayItem {
 	for _, p := range strings.Split(playUrl, "#") {
 		// 处理 Episode$Link 形式的播放信息
 		if strings.Contains(p, "$") {
+			parts := strings.SplitN(p, "$", 2)
 			l = append(l, system.PlayItem{
-				Episode: strings.Split(p, "$")[0],
-				Link:    strings.Split(p, "$")[1],
+				Episode: parts[0],
+				Link:    parts[1],
 			})
 		} else {
 			l = append(l, system.PlayItem{

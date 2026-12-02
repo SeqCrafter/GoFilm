@@ -10,7 +10,7 @@
                       d="M4 5.5A1.5 1.5 0 015.5 4h9A1.5 1.5 0 0116 5.5v13a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 014 18.5zm13 3.2 3.3 2.3a.8.8 0 001.2-.7V6.7a.8.8 0 00-1.2-.7L17 8.3z"/>
               </svg>
             </span>
-            <span class="footer__name">{{ site.siteName || 'Destiny TV' }}</span>
+            <span class="footer__name">{{ site.siteName || 'GoFilm' }}</span>
           </div>
           <p class="footer__tagline">{{ site.describe || '影片、剧集、综艺、动漫与短剧在线观看' }}</p>
         </div>
@@ -38,7 +38,7 @@
       </div>
 
       <div class="footer__bottom">
-        <span>© {{ year }} {{ site.siteName || 'Destiny TV' }}. All rights reserved.</span>
+        <span>© {{ year }} {{ site.siteName || 'GoFilm' }}. All rights reserved.</span>
         <span class="footer__legal">本站所有内容均来自互联网公开引用资源，仅供学习交流</span>
       </div>
     </div>

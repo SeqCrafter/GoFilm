@@ -21,15 +21,15 @@ type BasicConfig struct {
 
 // Banner 首页横幅信息
 type Banner struct {
-	Id      string `json:"id"`      // 唯一标识
-	Mid     int64  `json:"mid"`     // 绑定所属影片Id
-	Name    string `json:"name"`    // 影片名称
-	Year    int64  `json:"year"`    // 上映年份
-	CName   string `json:"cName"`   // 分类名称
-	Poster  string `json:"poster"`  // 海报图片链接
-	Picture string `json:"picture"` // 横幅大图链接
-	Remark  string `json:"remark"`  // 更新状态描述信息
-	Sort    int64  `json:"sort"`    // 排序分值
+	Id      string `json:"id"`         // 唯一标识
+	Mid     int64  `json:"mid,string"` // 绑定所属影片Id
+	Name    string `json:"name"`       // 影片名称
+	Year    int64  `json:"year"`       // 上映年份
+	CName   string `json:"cName"`      // 分类名称
+	Poster  string `json:"poster"`     // 海报图片链接
+	Picture string `json:"picture"`    // 横幅大图链接
+	Remark  string `json:"remark"`     // 更新状态描述信息
+	Sort    int64  `json:"sort"`       // 排序分值
 }
 
 type Banners []Banner
@@ -82,6 +82,9 @@ func GetBanners() Banners {
 
 // SaveBanners 保存轮播配置信息
 func SaveBanners(bl Banners) error {
-	data, _ := json.Marshal(bl)
+	data, err := marshalStoredBanners(bl)
+	if err != nil {
+		return err
+	}
 	return KVSet(config.BannersKey, string(data), config.ManageConfigExpired)
 }

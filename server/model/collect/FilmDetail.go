@@ -1,6 +1,7 @@
 package collect
 
 import (
+	"encoding/json"
 	"encoding/xml"
 )
 
@@ -106,6 +107,32 @@ type FilmDetail struct {
 	VodPlotName      string `json:"vod_plot_name"`      // 分类剧情名称
 	VodPlotDetail    string `json:"vod_plot_detail"`    // 分集剧情详情
 	TypeName         string `json:"type_name"`          // 分类名称
+}
+
+// UnmarshalJSON 兼容巨量数字型 vod_serial 与传统接口的字符串型字段。
+func (fd *FilmDetail) UnmarshalJSON(data []byte) error {
+	type plain FilmDetail
+	var v struct {
+		*plain
+		Serial json.RawMessage `json:"vod_serial"`
+	}
+	v.plain = (*plain)(fd)
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	fd.VodSerial = ""
+	if len(v.Serial) == 0 || string(v.Serial) == "null" {
+		return nil
+	}
+	if v.Serial[0] == '"' {
+		return json.Unmarshal(v.Serial, &fd.VodSerial)
+	}
+	var n json.Number
+	if err := json.Unmarshal(v.Serial, &n); err != nil {
+		return err
+	}
+	fd.VodSerial = n.String()
+	return nil
 }
 
 //-------------------------------------------------Xml 格式-------------------------------------------------

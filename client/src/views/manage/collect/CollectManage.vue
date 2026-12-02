@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <UiPageHead eyebrow="Collect" title="影视采集" desc="管理采集资源站, 单站采集或多站一键采集">
+    <UiPageHead title="影视采集">
       <UiButton variant="primary" icon="plus" @click="openAdd">添加采集站</UiButton>
       <UiButton icon="send" @click="openBatch">一键采集</UiButton>
     </UiPageHead>
@@ -10,6 +10,11 @@
       <span>当前没有已启用的<b>采集主站</b>。附属站点只采集播放地址, 影片信息由主站入库, 所以只采附属站点时前台不会有影片。
         请点击某个站点的「编辑」, 把站点权重设为「主站点」并启用后再采集。</span>
     </p>
+
+    <details class="collect-guide">
+      <summary><UiIcon name="warning" :size="16"/>采集前须知<span class="collect-guide__hint">主站切换与增量范围</span></summary>
+      <p>巨量使用智能 M3U8，由前台巨量播放器自动选线。切换主站后，上游影片 ID 与旧站不同，请先确认旧片库处理方式及分类映射，再启用采集；不要直接运行「清空并重新采集」。增量范围为 1～168 小时，建议 24 小时。</p>
+    </details>
 
     <!-- 采集任务进度 -->
     <section v-if="tasks.length" class="tasks" aria-label="采集任务进度">
@@ -42,7 +47,8 @@
       </article>
     </section>
 
-    <UiTable :columns="columns" :data="siteList" row-key="id" :loading="loading" empty-text="还没有采集站, 点击右上角添加">
+    <div class="admin-list-head"><span class="admin-list-head__title">采集站列表<span class="admin-list-head__count">共 {{ siteList.length }} 个</span></span></div>
+    <UiTable :columns="columns" :data="siteList" row-key="id" :loading="loading" empty-text="还没有采集站，点击「添加采集站」开始配置">
       <template #cell-name="{ row }">
         <span class="site-name">{{ row.name }}</span>
       </template>
@@ -72,29 +78,47 @@
       </template>
       <template #cell-actions="{ row }">
         <span class="admin-actions">
-          <UiButton circle size="sm" variant="success" icon="play" title="开始采集" @click="startTask(row)"/>
-          <UiButton circle size="sm" icon="layers" title="分类映射" @click="openMapping(row)"/>
-          <UiButton circle size="sm" icon="edit" title="编辑" @click="openEdit(row.id)"/>
-          <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delSourceSite(row)"/>
+          <UiButton circle size="sm" variant="success" icon="play" title="开始采集" @click="startTask(row)"><span class="admin-action-label">采集</span></UiButton>
+          <UiButton circle size="sm" icon="layers" title="分类映射" @click="openMapping(row)"><span class="admin-action-label">映射</span></UiButton>
+          <UiButton circle size="sm" icon="edit" title="编辑" @click="openEdit(row.id)"><span class="admin-action-label">编辑</span></UiButton>
+          <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delSourceSite(row)"><span class="admin-action-label">删除</span></UiButton>
         </span>
       </template>
     </UiTable>
 
     <div class="admin-toolbar">
       <p class="subtle tip">只有采集主站可以开启图片同步; 「采集方式」决定单站采集的时间范围。</p>
-      <div class="admin-toolbar__group">
-        <UiButton variant="danger" icon="delete" @click="openDanger('clear')">清空影片</UiButton>
-        <UiButton variant="danger" icon="refresh" @click="openDanger('zero')">清空并重新采集</UiButton>
-      </div>
     </div>
+    <details class="collect-danger">
+      <summary>危险操作<span>清空片库与重新采集</span></summary>
+      <div class="collect-danger__body">
+        <p>以下操作会清空影片数据。切换主站时，请先确认旧片库处理方式与分类映射。</p>
+        <div class="admin-toolbar__group">
+          <UiButton variant="danger" icon="delete" @click="openDanger('clear')">清空影片</UiButton>
+          <UiButton variant="danger" icon="refresh" @click="openDanger('zero')">清空并重新采集</UiButton>
+        </div>
+      </div>
+    </details>
 
     <!-- 添加 / 修改采集站 -->
     <UiDialog v-model="siteDialog.open" :title="siteDialog.isEdit ? '修改资源站信息' : '添加采集站点'" width="620px">
-      <UiField label="资源名称">
-        <UiInput v-model="site.name" placeholder="自定义资源名称(禁用汉字)"/>
+      <UiField label="资源名称 *">
+        <label class="ui-control" :class="{ 'collect-control--invalid': siteErrors.name }">
+          <input ref="siteNameInput" v-model="site.name" class="ui-control__native" placeholder="输入采集站名称"
+                 aria-label="资源名称" aria-required="true" :aria-invalid="!!siteErrors.name"
+                 :aria-describedby="siteErrors.name ? 'collect-name-error' : undefined"
+                 @input="site.name.trim() && (siteErrors.name = '')"/>
+        </label>
+        <p v-if="siteErrors.name" id="collect-name-error" class="collect-field-error" role="alert">{{ siteErrors.name }}</p>
       </UiField>
-      <UiField label="接口地址">
-        <UiInput v-model="site.uri" placeholder="资源采集链接, 本站只采集综合资源或 m3u8 资源"/>
+      <UiField label="接口地址 *">
+        <label class="ui-control" :class="{ 'collect-control--invalid': siteErrors.uri }">
+          <input ref="siteUriInput" v-model="site.uri" class="ui-control__native" placeholder="资源采集链接, 本站只采集综合资源或 m3u8 资源"
+                 aria-label="接口地址" aria-required="true" :aria-invalid="!!siteErrors.uri"
+                 :aria-describedby="siteErrors.uri ? 'collect-uri-error' : undefined"
+                 @input="site.uri.trim() && (siteErrors.uri = '')"/>
+        </label>
+        <p v-if="siteErrors.uri" id="collect-uri-error" class="collect-field-error" role="alert">{{ siteErrors.uri }}</p>
       </UiField>
       <UiField label="间隔时长" hint="单次采集请求的时间间隔, 0 为不限制">
         <UiNumber v-model="site.interval" :min="0" :step="100" unit="ms"/>
@@ -488,8 +512,13 @@ const blankSite = () => ({
 })
 const site = ref<any>(blankSite())
 const siteDialog = reactive({ open: false, isEdit: false })
+const siteErrors = reactive({ name: '', uri: '' })
+const siteNameInput = ref<HTMLInputElement>()
+const siteUriInput = ref<HTMLInputElement>()
+const resetSiteErrors = () => { siteErrors.name = ''; siteErrors.uri = '' }
 
 const openAdd = () => {
+  resetSiteErrors()
   site.value = blankSite()
   siteDialog.isEdit = false
   siteDialog.open = true
@@ -498,6 +527,7 @@ const openAdd = () => {
 const openEdit = (id: string) => {
   ApiGet('/manage/collect/find', { id }).then((resp: any) => {
     if (resp.code === 0) {
+      resetSiteErrors()
       site.value = { ...blankSite(), ...resp.data }
       siteDialog.isEdit = true
       siteDialog.open = true
@@ -518,7 +548,13 @@ const apiTest = () => {
 }
 
 const saveSite = () => {
-  if (!site.value.name.trim() || !site.value.uri.trim()) return toast.error('资源名称和接口地址不能为空')
+  siteErrors.name = site.value.name.trim() ? '' : '请输入采集站名称'
+  siteErrors.uri = site.value.uri.trim() ? '' : '请输入采集接口地址'
+  if (siteErrors.name || siteErrors.uri) {
+    const input = siteErrors.name ? siteNameInput.value : siteUriInput.value
+    input?.focus()
+    return
+  }
   const url = siteDialog.isEdit ? '/manage/collect/update' : '/manage/collect/add'
   const payload = { ...site.value }
   if (!siteDialog.isEdit) delete payload.id
@@ -583,6 +619,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.collect-control--invalid { border-color: var(--danger); }
+.collect-control--invalid:focus-within { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 12%, transparent); }
+.collect-field-error { color: var(--danger); font-size: 12px; line-height: 1.6; }
+.collect-guide { margin-bottom: 18px; padding: 11px 14px; border-radius: var(--r-sm); background: var(--surface); font-size: 13px; color: var(--fg-muted); }
+.collect-guide summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; cursor: pointer; list-style: none; }
+.collect-guide summary::after { content: '+'; margin-left: auto; color: var(--fg-subtle); }
+.collect-guide[open] summary::after { content: '−'; }
+.collect-guide__hint { color: var(--fg-subtle); font-size: 12px; }
+.collect-guide p { padding-top: 10px; line-height: 1.7; }
+.collect-danger { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.collect-danger summary { cursor: pointer; color: var(--danger); }
+.collect-danger summary span { margin-left: 10px; font-size: 12px; color: var(--fg-subtle); }
+.collect-danger__body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 12px; }
+.collect-danger__body p { color: var(--fg-subtle); font-size: 12px; line-height: 1.7; }
 .site-name {
   font-weight: 600;
   color: var(--fg);

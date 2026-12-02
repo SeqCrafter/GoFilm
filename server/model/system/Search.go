@@ -18,18 +18,18 @@ import (
 // SearchInfo 存储用于检索的信息
 type SearchInfo struct {
 	gorm.Model
-	Mid          int64   `json:"mid" gorm:"index:idx_search_mid"`     //影片ID
-	Cid          int64   `json:"cid" gorm:"index:idx_search_cid"`     //分类ID
-	Pid          int64   `json:"pid" gorm:"index:idx_search_pid"`     //上级分类ID
-	Name         string  `json:"name"`                                // 片名
-	SubTitle     string  `json:"subTitle"`                            // 影片子标题
-	CName        string  `json:"cName"`                               // 分类名称
-	ClassTag     string  `json:"classTag"`                            //类型标签
-	Area         string  `json:"area"`                                // 地区
-	Language     string  `json:"language"`                            // 语言
-	Year         int64   `json:"year" gorm:"index:idx_search_year"`   // 年份
-	Initial      string  `json:"initial"`                             // 首字母
-	Score        float64 `json:"score" gorm:"index:idx_search_score"` //评分
+	Mid          int64   `json:"mid,string" gorm:"index:idx_search_mid"` //影片ID
+	Cid          int64   `json:"cid" gorm:"index:idx_search_cid"`        //分类ID
+	Pid          int64   `json:"pid" gorm:"index:idx_search_pid"`        //上级分类ID
+	Name         string  `json:"name"`                                   // 片名
+	SubTitle     string  `json:"subTitle"`                               // 影片子标题
+	CName        string  `json:"cName"`                                  // 分类名称
+	ClassTag     string  `json:"classTag"`                               //类型标签
+	Area         string  `json:"area"`                                   // 地区
+	Language     string  `json:"language"`                               // 语言
+	Year         int64   `json:"year" gorm:"index:idx_search_year"`      // 年份
+	Initial      string  `json:"initial"`                                // 首字母
+	Score        float64 `json:"score" gorm:"index:idx_search_score"`    //评分
 	UpdateStamp  int64   `json:"updateStamp" gorm:"index:idx_search_time"`
 	Hits         int64   `json:"hits" gorm:"index:idx_search_hits"`            // 热度排行
 	State        string  `json:"state"`                                        //状态 正片|预告

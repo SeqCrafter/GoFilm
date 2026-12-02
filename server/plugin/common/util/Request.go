@@ -99,9 +99,9 @@ func CreateClient() *colly.Collector {
 // doRequest 发起 GET 请求, 返回响应内容
 func doRequest(r *RequestInfo) ([]byte, error) {
 	ctx := colly.NewContext()
-	uri := r.Uri
-	if len(r.Params) > 0 {
-		uri = fmt.Sprintf("%s?%s", r.Uri, r.Params.Encode())
+	uri, err := BuildRequestURL(r.Uri, r.Params)
+	if err != nil {
+		return nil, err
 	}
 	if err := Client.Request(http.MethodGet, uri, nil, ctx, nil); err != nil {
 		return nil, err
