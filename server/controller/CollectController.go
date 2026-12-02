@@ -53,7 +53,7 @@ func FilmSourceAdd(c *gin.Context) {
 	}
 	// 执行 spider
 	if err := spider.CollectApiTest(s); err != nil {
-		system.Failed("资源接口测试失败, 请确认接口有效再添加", c)
+		system.Failed("资源接口测试失败, 请确认接口有效再添加: "+err.Error(), c)
 		return
 	}
 	// 测试通过后将资源站信息添加到list
@@ -96,7 +96,7 @@ func FilmSourceUpdate(c *gin.Context) {
 	if fs.Uri != s.Uri {
 		// 执行 spider
 		if err := spider.CollectApiTest(s); err != nil {
-			system.Failed("资源接口测试失败, 请确认更新的数据接口是否有效", c)
+			system.Failed("资源接口测试失败, 请确认更新的数据接口是否有效: "+err.Error(), c)
 			return
 		}
 	}
@@ -156,6 +156,42 @@ func FilmSourceDel(c *gin.Context) {
 		return
 	}
 	system.SuccessOnlyMsg("删除成功", c)
+}
+
+// CategoryMapping 获取采集站分类映射
+func CategoryMapping(c *gin.Context) {
+	vo, err := logic.CollectL.GetCategoryMapping(c.Query("id"))
+	if err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.Success(vo, "分类映射获取成功", c)
+}
+
+// CategoryMappingSave 保存采集站分类映射
+func CategoryMappingSave(c *gin.Context) {
+	var req struct {
+		Id    string                `json:"id"`
+		Rules []system.CategoryRule `json:"rules"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		system.Failed("请求参数异常", c)
+		return
+	}
+	if err := logic.CollectL.SaveCategoryMapping(req.Id, req.Rules); err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.SuccessOnlyMsg("分类映射已保存", c)
+}
+
+// CategoryLocalInit 使用采集站分类初始化本站分类
+func CategoryLocalInit(c *gin.Context) {
+	if err := logic.CollectL.InitLocalCategory(c.Query("id")); err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.SuccessOnlyMsg("本站分类初始化成功", c)
 }
 
 // FilmSourceTest 测试影视站点数据是否可用

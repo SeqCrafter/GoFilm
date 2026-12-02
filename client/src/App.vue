@@ -1,129 +1,80 @@
 <template>
-  <el-config-provider :locale="zhCn">
-    <div class="main dark" >
-      <router-view></router-view>
-      <Util/>
-    </div>
-  </el-config-provider>
+  <div class="app-shell" :class="{ 'is-manage': isManage }">
+    <!-- 管理后台与登录页有自己的布局, 不显示前台头尾 -->
+    <AppHeader v-if="showChrome" :transparent-top="isHome"/>
+    <main class="app-main" :class="{ 'has-header': showChrome && !isHome }">
+      <RouterView v-slot="{ Component }">
+        <Transition name="fade" mode="out-in">
+          <component :is="Component"/>
+        </Transition>
+      </RouterView>
+    </main>
+    <AppFooter v-if="showChrome"/>
+  </div>
 </template>
 
-<script lang="ts" setup>
-import Util from "./components/index/Util.vue";
-import zhCn from "element-plus/dist/locale/zh-cn.min.js";
+<script setup lang="ts">
+import { computed, onMounted, provide, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import AppHeader from './components/layout/AppHeader.vue'
+import AppFooter from './components/layout/AppFooter.vue'
+
+const THEME_KEY = 'gofilm.theme'
+
+const route = useRoute()
+const isManage = computed(() => route.path.startsWith('/admin') || route.path.startsWith('/manage'))
+const isHome = computed(() => route.path === '/' || route.path === '/index')
+const showChrome = computed(() => !isManage.value && !route.meta?.bare)
+
+const isDark = ref(false)
+const isMobile = ref(false)
+
+const applyTheme = (dark: boolean) => {
+  isDark.value = dark
+  document.documentElement.setAttribute('data-mode', dark ? 'dark' : 'light')
+}
+
+const toggleTheme = () => {
+  applyTheme(!isDark.value)
+  localStorage.setItem(THEME_KEY, isDark.value ? 'dark' : 'light')
+}
+
+const syncDevice = () => {
+  isMobile.value = window.innerWidth < 768
+}
+
+onMounted(() => {
+  const saved = localStorage.getItem(THEME_KEY)
+  applyTheme(saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches)
+  syncDevice()
+  window.addEventListener('resize', syncDevice)
+})
+
+provide('global', reactive({ isDark, isMobile, toggleTheme }))
 </script>
 
-<style>
-html, body, #app {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-}
-
-/*背景色切换*/
-#app, .main {
-    max-width: 100%;
-    min-height: 100vh;
-    color: rgb(221, 221, 221);
-    background: #16161a;
-}
-
-* {
-    box-sizing: border-box;
-}
-/*全局a标签默认样式去除*/
-a {
-    outline: none;
-    text-decoration: none;
-    color: rgba(255,255,255,0.38);
-}
-
-a:hover {
-    color: #888888;
-}
-
-/*明暗主题背景设置*/
-.dark {
-  background: #16161a;
-
-  .is-drawer .cus-drawer {
-    background-color: rgba(0, 0, 0, 0.55)!important;
-  }
-  .el-drawer__header{
-    border-bottom: 1px solid var(--border-color-highlight);
-  }
-  .el-drawer__close-btn{
-    color: #ddddddbf;
-  }
-  .drawer-nav a {
-    color: #ddd;
-  }
-  .drawer-nav a:before{
-    color: #79bbff;
-  }
-}
-.light{
-  background: linear-gradient(45deg, #356697, rgb(105, 68, 140), rgb(151, 109, 133), rgb(92 104 149));
-
-  .is-drawer .cus-drawer {
-    background: linear-gradient(315deg, #fcb8e2ad 0.000%, #ffc8edcf 20.000%, #fbe8f9d4 40.000%, #e8f9ffde 60.000%, #d0ecffd6 80.000%, #b8cdfadb 100.000%);
-  }
-  .el-drawer__header{
-    border-bottom: 1px solid var(--border-gray-color);
-  }
-  .el-drawer__close-btn{
-    color: #2222223d;
-  }
-  .drawer-nav a {
-    color: #222222c7;
-  }
-  .drawer-nav a:before{
-    color: #3A9AFF;
-  }
-}
-
-
-/*wrap侧边栏菜单样式*/
-.drawer-nav{
+<style scoped>
+.app-shell {
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.app-main {
+  flex: 1 0 auto;
   width: 100%;
-  padding: 0 10%;
-}
-.el-drawer__header{
-  margin-left: 8px;
-  margin-right: 8px;
-  border-bottom: 1px solid var(--border-gray-color);
-}
-.el-drawer__header .drawer-title {
-  margin: 20px 0;
-  padding-left: 15px;
-  text-align: start !important;
-}
-.el-drawer__close-btn{
-  color: #2222223d;
-  padding-right: 0;
-}
-.drawer-nav a {
-  width: 100%;
-  color: #22222296;
-  text-align: start;
-  padding: 6px 10px;
-  margin-bottom: 15px;
-  transition: transform 0.3s ease;
-}
-.drawer-nav a:before{
-  font-size: 20px;
-  color: #3A9AFF;
-  margin-right: 6px;
-}
-.el-drawer__body .drawer-nav a:hover, .el-drawer__body .drawer-nav a:hover a:active{
-  color: var(--active--color);
-  transform: translateY(-4px);
 }
 
+/* 顶栏为 fixed, 非首页为内容让出顶栏高度; 首页 Hero 铺到顶栏下方 */
+.app-main.has-header {
+  padding-top: 88px;
+}
 
-
-
-
-
+@media (max-width: 640px) {
+  .app-main.has-header {
+    padding-top: 72px;
+  }
+}
 </style>

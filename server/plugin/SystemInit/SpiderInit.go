@@ -39,7 +39,7 @@ func FilmSourceInit() {
 
 // CollectCrontabInit 初始化系统预定义的定时任务
 func CollectCrontabInit() {
-	// 如果系统已经存在Task定时任务信息,则将redis中的定时任务信息重新添加到执行队列
+	// 如果系统已经存在定时任务信息, 则将 sys_config 中保存的任务重新添加到执行队列
 	if system.ExistTask() {
 		// 将系统中的定时任务重新设置到 CollectCron中
 		for _, task := range system.GetAllFilmTask() {
@@ -72,7 +72,7 @@ func CollectCrontabInit() {
 		}
 		// 将定时任务Id记录到Task中
 		collectTask.Cid = cid
-		// 如果没有异常则将当前定时任务信息记录到redis中
+		// 如果没有异常则将当前定时任务信息保存到 sys_config 表
 		system.SaveFilmTask(collectTask)
 
 		// 添加一条定时任务-定期处理失败请求
@@ -87,22 +87,8 @@ func CollectCrontabInit() {
 		}
 		// 将定时任务Id记录到Task中
 		recoverTask.Cid = cid
-		// 如果没有异常则将当前定时任务信息记录到redis中
+		// 将当前定时任务信息记录到系统配置中
 		system.SaveFilmTask(recoverTask)
-
-		// 添加定时任务-定期同步redis中的影片信息
-		syncTask := system.FilmCollectTask{Id: util.GenerateSalt(), Time: 0, Spec: config.PeriodSyncSpec,
-			Model: 3, State: false, Remark: "每周日凌晨4点同步一次影片信息"}
-		cid, err = spider.AddCron(syncTask.Id, syncTask.Spec)
-		// 如果任务添加失败则直接返回错误信息
-		if err != nil {
-			log.Println("影片信息同步任务执行失败: ", err.Error())
-			return
-		}
-		// 将定时任务Id记录到Task中
-		syncTask.Cid = cid
-		// 如果没有异常则将当前定时任务信息记录到redis中
-		system.SaveFilmTask(syncTask)
 
 	}
 

@@ -2,7 +2,6 @@ package system
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"server/config"
 	"server/plugin/common/util"
@@ -68,23 +67,50 @@ func ParseToken(tokenStr string) (*UserClaims, error) {
 
 // RefreshToken 刷新 token
 
-// SaveUserToken 将用户登录成功后的token字符串存放到redis中
-func SaveUserToken(token string, userId uint) error {
-	// 设置redis中token的过期时间为 token过期时间后的7天
-	return db.Rdb.Set(db.Cxt, fmt.Sprintf(config.UserTokenKey, userId), token, (config.AuthTokenExpires+7*24)*time.Hour).Err()
+// UserToken 用户登录token, 用于实现同账号单点登录校验
+type UserToken struct {
+	UserId    uint   `gorm:"primaryKey" json:"userId"` // 用户ID
+	Token     string `gorm:"type:text" json:"token"`   // 登录凭证
+	ExpiresAt int64  `json:"expiresAt"`                // 过期时间戳
 }
 
-// GetUserTokenById 从redis中获取指定userId对应的token
+// TableName 设置表名
+func (ut *UserToken) TableName() string {
+	return config.UserTokenTableName
+}
+
+// CreateUserTokenTable 创建用户登录信息表
+func CreateUserTokenTable() {
+	if !db.Mdb.Migrator().HasTable(&UserToken{}) {
+		if err := db.Mdb.AutoMigrate(&UserToken{}); err != nil {
+			log.Println("Create Table UserToken Failed: ", err)
+		}
+	}
+}
+
+// SaveUserToken 将用户登录成功后的token字符串存放到数据库中
+func SaveUserToken(token string, userId uint) error {
+	// 设置 token 的过期时间为 token过期时间后的7天
+	ut := UserToken{UserId: userId, Token: token,
+		ExpiresAt: time.Now().Add((config.AuthTokenExpires + 7*24) * time.Hour).Unix()}
+	return db.Mdb.Save(&ut).Error
+}
+
+// GetUserTokenById 获取指定userId对应的token
 func GetUserTokenById(userId uint) string {
-	token, err := db.Rdb.Get(db.Cxt, fmt.Sprintf(config.UserTokenKey, userId)).Result()
-	if err != nil {
-		log.Println("User Token Not Found: ", err)
+	var ut UserToken
+	if err := db.Mdb.Where("user_id = ?", userId).First(&ut).Error; err != nil {
 		return ""
 	}
-	return token
+	// token 已过期则直接清理
+	if ut.ExpiresAt > 0 && ut.ExpiresAt < time.Now().Unix() {
+		_ = ClearUserToken(userId)
+		return ""
+	}
+	return ut.Token
 }
 
-// ClearUserToken 清楚指定id的用户的登录信息
+// ClearUserToken 清除指定id的用户的登录信息
 func ClearUserToken(userId uint) error {
-	return db.Rdb.Del(db.Cxt, fmt.Sprintf(config.UserTokenKey, userId)).Err()
+	return db.Mdb.Where("user_id = ?", userId).Delete(&UserToken{}).Error
 }

@@ -31,6 +31,9 @@ func (fl *FilmLogic) GetSearchOptions() map[string]any {
 	var options = make(map[string]any)
 	// 获取分类 options
 	tree := system.GetCategoryTree()
+	if tree.Category == nil {
+		tree.Category = &system.Category{Id: 0, Name: "全部分类", Show: true}
+	}
 	tree.Name = "全部分类"
 	options["class"] = conver.ConvertCategoryList(tree)
 	options["remarks"] = []map[string]string{{"Name": `全部`, "Value": ``}, {"Name": `完结`, "Value": `完结`}, {"Name": `未完结`, "Value": `未完结`}}
@@ -58,8 +61,13 @@ func (fl *FilmLogic) SaveFilmDetail(fd system.FilmDetailVo) error {
 	now := time.Now()
 	fd.UpdateTime = now.Format(time.DateTime)
 	fd.AddTime = fd.UpdateTime
-	// 生成ID, 由于是自定义上传的影片, 避免和采集站点的影片冲突, 以当前时间时间戳作为ID
-	fd.Id = now.Unix()
+	// 生成ID, 由于是自定义上传的影片, 避免和采集站点的影片冲突, 以当前毫秒时间戳作为ID
+	// 使用毫秒而非秒, 避免连续添加时ID重复
+	id := now.UnixMilli()
+	for system.ExistMovieDetailByMid(id) || system.ExistSearchInfo(id) {
+		id++
+	}
+	fd.Id = id
 	// 生成影片详情信息
 	detail, err := conver.CovertFilmDetailVo(fd)
 	if err != nil || detail.PlayList == nil {

@@ -1,265 +1,244 @@
 <template>
-  <div class="container">
-    <h2 style="text-align: start">添加影片</h2>
-    <el-form :model="data.form"   class="film_add_form">
-      <el-form-item>
-        <div class="el-input-group__prepend" style="border: 1px solid #dcdfe6;border-right: none;border-radius: 3px;height: 32px">影片分类: </div>
-          <el-select v-model="data.currentClass" style="width: calc(100% - 103px)" @change="changeClass"	  placeholder="影片分类选择">
-            <el-option v-for="item in data.options.category" :key="item.id" :label="item.name" :value="item.id"/>
-          </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-input  v-model="data.form.name" placeholder="请输入影片名称" clearable >
-          <template #prepend>影片名称: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.subTitle"  placeholder="影片别名, 可留空" clearable >
-          <template #prepend>影片别名: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.initial"  placeholder="影片检索首字母, 大写" clearable >
-          <template #prepend>首字母: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.classTag"  placeholder="影片剧情标签(多标签以逗号分隔): 奇幻,校园,爱情" clearable >
-          <template #prepend>剧情Tag: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.director"  placeholder="导演名, 多个名称以逗号进行分隔" clearable >
-          <template #prepend>导演: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input  v-model="data.form.actor" placeholder="主演名, 多个名称以逗号进行分隔" clearable >
-          <template #prepend>主演: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.writer"  placeholder="作者名, 多个名称以逗号进行分隔" clearable >
-          <template #prepend>作者: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.remarks"  placeholder="影片更新进度信息, 完结, HD, 更新至xx集" clearable >
-          <template #prepend>更新状态: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.releaseDate"  placeholder="影片上映时间: YYYY-MM-DD" clearable >
-          <template #prepend>上映时间: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.area"  placeholder="影片来源地区信息" clearable >
-          <template #prepend>地区: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.lang"  placeholder="影片语言信息" clearable >
-          <template #prepend>语言: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.year"  placeholder="影片上映年份信息: YYYY" clearable >
-          <template #prepend>年份: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.state"  placeholder=" 影片状态: 正片 | 预告片" clearable >
-          <template #prepend>影片状态: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.dbId"  placeholder="豆瓣ID" clearable >
-          <template #prepend>豆瓣Id: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.dbScore"  placeholder="豆瓣评分" clearable >
-          <template #prepend>豆瓣评分: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.hits"  placeholder="影片热度(播放数)" clearable >
-          <template #prepend>影片热度: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.picture"  placeholder="输入图片URL链接或点击上传到服务器并自动生成URL连接信息)" clearable >
-          <template #prepend>影片海报: </template>
-          <template #append>
-            <!--<el-button> 上传图片</el-button>-->
-            <el-upload class="upload-demo" :show-file-list="false" action="#" :http-request="customUpload">
-              <el-button type="primary">上传图片</el-button>
-            </el-upload>
-          </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <el-input v-model="data.form.playForm"  placeholder="影片播放资源来源: xxXm3u8" clearable >
-          <template #prepend>播放来源: </template>
-        </el-input>
-      </el-form-item>
-      <el-form-item>
-        <template #label>
-          <span class="el-input-group__prepend cus_label" >剧情简介: </span>
-        </template>
-          <el-input v-model="data.form.content" :autosize="{ minRows: 2, maxRows: 5 }" type="textarea" placeholder="影片剧情描述信息" />
-      </el-form-item>
-      <el-form-item label="播放地址:">
-        <template #label>
-          <span class="el-input-group__prepend cus_label" >播放地址: </span>
-        </template>
-        <el-input v-model="data.form.playLink" :autosize="{ minRows: 2, maxRows: 5 }" type="textarea"
-                  placeholder="影片播放地址信息: &#10;格式: 第01集$https://xxx/xxx/index.m3u8#第02集$https://xxx/xxx/index.m3u8" />
-      </el-form-item>
-      <el-form-item class="form_btn">
-        <el-button type="primary" @click="addFilm" >添加影片</el-button>
-        <el-button >清空信息</el-button>
-      </el-form-item>
-    </el-form>
+  <div class="page">
+    <UiPageHead eyebrow="New Title" title="添加影片" desc="手动录入影片, 影片 ID 由后端按时间戳自动生成"/>
+
+    <form class="panel add-form" @submit.prevent="addFilm">
+      <section class="add-section">
+        <h2 class="add-section__title">基本信息</h2>
+        <div class="admin-form">
+          <UiField label="影片分类">
+            <UiSelect v-model="currentClass" :options="categories" label-key="label" value-key="id" filterable
+                      :empty-value="0" placeholder="选择二级分类" @change="changeClass"/>
+          </UiField>
+          <UiField label="影片名称">
+            <UiInput v-model="form.name" placeholder="必填" clearable/>
+          </UiField>
+          <UiField label="影片别名">
+            <UiInput v-model="form.subTitle" placeholder="可留空" clearable/>
+          </UiField>
+          <UiField label="首字母">
+            <UiInput v-model="form.initial" placeholder="检索首字母, 大写" clearable/>
+          </UiField>
+          <UiField label="剧情标签" class="is-full">
+            <UiInput v-model="form.classTag" placeholder="多个标签以逗号分隔: 奇幻,校园,爱情" clearable/>
+          </UiField>
+          <UiField label="更新状态">
+            <UiInput v-model="form.remarks" placeholder="完结 / HD / 更新至 xx 集" clearable/>
+          </UiField>
+          <UiField label="影片状态">
+            <UiInput v-model="form.state" placeholder="正片 / 预告片" clearable/>
+          </UiField>
+        </div>
+      </section>
+
+      <section class="add-section">
+        <h2 class="add-section__title">演职与发行</h2>
+        <div class="admin-form">
+          <UiField label="导演">
+            <UiInput v-model="form.director" placeholder="多个名称以逗号分隔" clearable/>
+          </UiField>
+          <UiField label="主演">
+            <UiInput v-model="form.actor" placeholder="多个名称以逗号分隔" clearable/>
+          </UiField>
+          <UiField label="编剧">
+            <UiInput v-model="form.writer" placeholder="多个名称以逗号分隔" clearable/>
+          </UiField>
+          <UiField label="上映时间">
+            <UiInput v-model="form.releaseDate" placeholder="YYYY-MM-DD" clearable/>
+          </UiField>
+          <UiField label="地区">
+            <UiInput v-model="form.area" placeholder="例: 大陆" clearable/>
+          </UiField>
+          <UiField label="语言">
+            <UiInput v-model="form.language" placeholder="例: 国语" clearable/>
+          </UiField>
+          <UiField label="年份">
+            <UiInput v-model="form.year" placeholder="YYYY" clearable/>
+          </UiField>
+          <UiField label="豆瓣 ID">
+            <UiInput v-model="form.dbId" number placeholder="可留空" clearable/>
+          </UiField>
+          <UiField label="豆瓣评分">
+            <UiInput v-model="form.dbScore" placeholder="例: 8.6" clearable/>
+          </UiField>
+          <UiField label="影片热度">
+            <UiInput v-model="form.hits" number placeholder="播放数, 默认 0" clearable/>
+          </UiField>
+        </div>
+      </section>
+
+      <section class="add-section">
+        <h2 class="add-section__title">海报与播放</h2>
+        <div class="admin-form">
+          <UiField label="影片海报" class="is-full">
+            <div class="poster-row">
+              <img v-if="form.picture" class="admin-thumb poster-preview" :src="form.picture" alt=""
+                   @click="Preview([form.picture])"/>
+              <div class="admin-inline">
+                <UiInput v-model="form.picture" placeholder="图片 URL, 或点击右侧上传" clearable/>
+                <UiUpload :loading="uploading" @file="onUpload"/>
+              </div>
+            </div>
+          </UiField>
+          <UiField label="播放来源" class="is-full">
+            <UiInput v-model="playFrom" placeholder="播放源名称, 例: xxm3u8" clearable/>
+          </UiField>
+          <UiField label="剧情简介" class="is-full">
+            <UiInput v-model="form.content" type="textarea" :rows="3" placeholder="影片剧情描述"/>
+          </UiField>
+          <UiField label="播放地址" class="is-full" hint="每集格式 名称$地址, 多集以 # 分隔">
+            <UiInput v-model="form.playLink" type="textarea" :rows="4"
+                     placeholder="第01集$https://xxx/index.m3u8#第02集$https://xxx/index.m3u8"/>
+          </UiField>
+        </div>
+      </section>
+
+      <div class="add-foot">
+        <UiButton @click="resetForm">清空信息</UiButton>
+        <UiButton variant="primary" native-type="submit" :loading="saving">添加影片</UiButton>
+      </div>
+    </form>
   </div>
 </template>
 
 <script setup lang="ts">
-import {PictureFilled} from "@element-plus/icons-vue";
-import {onMounted, reactive} from "vue";
-import {ApiGet, ApiPost} from "../../../utils/request";
-import {ElMessage} from "element-plus";
+import { onMounted, ref } from 'vue'
+import { ApiGet, ApiPost } from '@/utils/request'
+import { toast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
+import { uploadImage } from '@/utils/upload'
+import { Preview } from '@/utils/preview'
+import { UiButton, UiField, UiInput, UiPageHead, UiSelect, UiUpload } from '@/components/ui'
 
-// 表单数据初始化
-const formInit = {
-  id: 0,
+// 字段名与后端 FilmDetailVo 的 json tag 保持一致
+const blankForm = () => ({
   cid: 0,
   pid: 0,
+  cName: '',
   name: '',
   picture: '',
   subTitle: '',
-  cName: '',
   enName: '',
   initial: '',
   classTag: '',
   actor: '',
   director: '',
   writer: '',
-  blurb: '',
   content: '',
   remarks: '',
   releaseDate: '',
   area: '',
-  lang: '',
+  language: '',
   year: '',
   state: '',
-  updateTime: '',
-  addTime: '',
-  dbId: 0,
+  dbId: '' as number | string,
   dbScore: '',
-  hits: 0,
-  playForm: '',
+  hits: '' as number | string,
   playLink: '',
-}
-const data = reactive({
-  form: formInit,
-  options: {
-    category: [{id:0,name:'分类名称',pid: 0}],
-  },
 })
 
-const customUpload = (options:any)=>{
-  let file = options.file
-  let formData = new FormData();
-  formData.append("file", file)
-  ApiPost(`/manage/file/upload`, formData).then((resp:any)=>{
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      data.form.picture = resp.data
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
+const form = ref(blankForm())
+const playFrom = ref('')
+const currentClass = ref(0)
+const categories = ref<any[]>([])
+const saving = ref(false)
+const uploading = ref(false)
+
+const changeClass = (id: any) => {
+  const c = categories.value.find((item) => item.id == id)
+  form.value.cid = c?.id ?? 0
+  form.value.pid = c?.pid ?? 0
+  form.value.cName = c?.name ?? ''
 }
 
-// 选择影片分类
-const changeClass = (value:any)=>{
-  data.options.category.forEach(item=>{
-    if (item.id == value) {
-      data.form.cid = item.id
-      data.form.pid = item.pid
-      data.form.cName =item.name
-    }
-  })
+const onUpload = async (file: File) => {
+  uploading.value = true
+  const url = await uploadImage(file)
+  uploading.value = false
+  if (url) form.value.picture = url
 }
 
-// 添加影片
-const addFilm = ()=>{
-  // 对数字类型参数进行转换
-  let params = data.form
-  params.dbId = params.dbId - 0
-  params.hits = params.hits - 0
-  ApiPost(`/manage/film/add`,{...data.form}).then((resp: any) => {
-    if (resp.code === 0) {
-      // 更新成功后关闭弹窗, 重新获取最新的分类表格信息
-      ElMessage.success({message: resp.msg})
-      // 重置表单数据
-      data.form = formInit
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
+const toInt = (v: number | string) => {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.trunc(n) : 0
 }
 
-onMounted(()=>{
-  ApiGet(`/manage/film/class/tree` ).then((resp: any) => {
-    if (resp.code === 0) {
-      let l = [{id:0,name:'分类名称',pid: 0}]
-      l.pop()
-      resp.data.children.forEach((item:any)=>{
-        if (item.children && item.children.length > 0) {
-          l = [...l,...item.children]
-        }
-      })
-      data.options.category = l
-    } else {
-      ElMessage.error({message: resp.msg})
+const addFilm = () => {
+  const f = form.value
+  if (!f.cid) return toast.error('请选择影片分类')
+  if (!f.name.trim()) return toast.error('影片名称不能为空')
+  if (!f.playLink.trim()) return toast.error('播放地址不能为空')
+  saving.value = true
+  ApiPost('/manage/film/add', {
+    ...f,
+    dbId: toInt(f.dbId),
+    hits: toInt(f.hits),
+    playFrom: playFrom.value.trim() ? [playFrom.value.trim()] : [],
+  }).then((resp: any) => {
+    if (toast.result(resp)) {
+      form.value = blankForm()
+      playFrom.value = ''
+      currentClass.value = 0
     }
+  }).finally(() => (saving.value = false))
+}
+
+const resetForm = async () => {
+  if (!(await confirm({ title: '清空信息', message: '确认清空已填写的影片信息?' }))) return
+  form.value = blankForm()
+  playFrom.value = ''
+  currentClass.value = 0
+}
+
+onMounted(() => {
+  // 只有二级分类可以挂影片, 选项标签带上所属一级分类便于区分
+  ApiGet('/manage/film/class/tree').then((resp: any) => {
+    if (resp.code !== 0) return toast.error(resp.msg)
+    const list: any[] = []
+    ;(resp.data?.children || []).forEach((p: any) => {
+      ;(p.children || []).forEach((c: any) => list.push({ ...c, label: `${p.name} / ${c.name}` }))
+    })
+    categories.value = list
   })
 })
 </script>
 
 <style scoped>
-.container {
-  background: var(--bg-light);
+.add-form {
+  padding: 1.5rem;
+  --field-label-w: 76px;
 }
-.film_add_form{
-  width: 100%;
-  flex-flow: wrap;
+
+.add-section + .add-section {
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.add-section__title {
+  margin-bottom: 1rem;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.poster-row {
   display: flex;
-  justify-content: start;
-}
-:deep(.el-form-item) {
-  --el-fill-color-light: var(--bg-fill-light);
-  width: calc(50% - 120px);
-  margin: 15px 60px;
-}
-.form_btn{
-  width: 100%!important;
-  margin: 40px auto;
+  align-items: flex-start;
+  gap: .75rem;
+  width: 100%;
 }
 
-:deep(.form_btn .el-form-item__content){
-  justify-content: center;
-}
-:deep(.el-form-item__label){
-  padding-right: 0!important;
-}
-.cus_label{
-  border: 1px solid #dcdfe6;
-  border-right: none;
-  border-radius: 3px;
+.poster-preview {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 72px;
 }
 
+.add-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: 1.75rem;
+}
 </style>

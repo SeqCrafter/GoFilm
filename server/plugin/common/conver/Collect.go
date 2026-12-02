@@ -35,7 +35,8 @@ func GenCategoryTree(list []collect.FilmClass) *system.CategoryTree {
 		// 根据 pid获取父节点信息
 		parent, ok := temp[category.Pid]
 		if !ok {
-			// 如果不存在父节点存在, 则将父节点存放到temp中
+			// 父节点还未出现时先创建占位节点, 等遍历到父节点时再补全信息 (原实现此处为 nil, 子分类先于父分类返回时会 panic)
+			parent = &system.CategoryTree{Category: &system.Category{Id: c.TypePid}}
 			temp[c.TypePid] = parent
 		}
 		// 将当前节点存放到父节点的Children中

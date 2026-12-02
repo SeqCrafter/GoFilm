@@ -108,6 +108,7 @@ type UserInfoVo struct {
 	NickName string `json:"nickName"` // 昵称
 	Avatar   string `json:"avatar"`   // 头像
 	Status   int    `json:"status"`   // 状态
+	Role     string `json:"role"`     // 角色
 }
 
 // PlayLinkVo 多站点播放链接数据列表
@@ -146,12 +147,12 @@ type MovieDetailVo struct {
 	DbScore     string       `json:"dbScore"`                   // 豆瓣评分
 	Hits        int64        `json:"hits"`                      //影片热度
 	Content     string       `json:"content"`                   //内容简介
-	PlayFrom    FromList     `json:"playFrom" gorm:"type:json"` // 播放来源
+	PlayFrom    FromList     `json:"playFrom" gorm:"type:text"` // 播放来源
 	DownFrom    string       `json:"DownFrom"`                  //下载来源 例: http
 	List        []PlayLinkVo `json:"list"`                      // 播放信息切片组
 	//PlaySeparator   string              `json:"playSeparator"` // 播放信息分隔符
-	//PlayList     MoviePlayList `json:"playList" gorm:"type:json"`     //播放地址url
-	DownloadList MoviePlayList `json:"downloadList" gorm:"type:json"` // 下载url地址
+	//PlayList     MoviePlayList `json:"playList" gorm:"type:text"`     //播放地址url
+	DownloadList MoviePlayList `json:"downloadList" gorm:"type:text"` // 下载url地址
 }
 
 type RecordRequestVo struct {

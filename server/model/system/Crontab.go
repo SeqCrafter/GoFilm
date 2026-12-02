@@ -3,13 +3,14 @@ package system
 import (
 	"encoding/json"
 	"errors"
-	"github.com/robfig/cron/v3"
+	"log"
 	"server/config"
-	"server/plugin/db"
+
+	"github.com/robfig/cron/v3"
 )
 
 /*
-	定时任务持久化
+	定时任务持久化, 原项目使用 redis Hash 存储, 现保存到 sys_config 表中
 */
 
 // FilmCollectTask 影视采集任务
@@ -24,47 +25,66 @@ type FilmCollectTask struct {
 	Remark string       `json:"remark"` // 任务备注信息
 }
 
-// SaveFilmTask 保存影视采集任务信息  {EntryId:FilmCollectTask}
+// getFilmTaskMap 获取全部任务 {Id: FilmCollectTask}
+func getFilmTaskMap() map[string]FilmCollectTask {
+	tMap := make(map[string]FilmCollectTask)
+	if data := KVGet(config.FilmCrontabKey); len(data) > 0 {
+		if err := json.Unmarshal([]byte(data), &tMap); err != nil {
+			log.Println("Get FilmTaskMap Error: ", err)
+			return make(map[string]FilmCollectTask)
+		}
+	}
+	return tMap
+}
+
+// saveFilmTaskMap 保存全部任务
+func saveFilmTaskMap(tMap map[string]FilmCollectTask) error {
+	data, _ := json.Marshal(tMap)
+	return KVSet(config.FilmCrontabKey, string(data), config.ManageConfigExpired)
+}
+
+// SaveFilmTask 保存影视采集任务信息
 func SaveFilmTask(t FilmCollectTask) {
-	data, _ := json.Marshal(t)
-	db.Rdb.HSet(db.Cxt, config.FilmCrontabKey, t.Id, data)
+	tMap := getFilmTaskMap()
+	tMap[t.Id] = t
+	if err := saveFilmTaskMap(tMap); err != nil {
+		log.Println("Save FilmTask Failed: ", err)
+	}
 }
 
 // GetAllFilmTask 获取所有的任务信息
 func GetAllFilmTask() []FilmCollectTask {
 	var tl []FilmCollectTask
-	tMap := db.Rdb.HGetAll(db.Cxt, config.FilmCrontabKey).Val()
-	for _, v := range tMap {
-		var t = FilmCollectTask{}
-		_ = json.Unmarshal([]byte(v), &t)
-		tl = append(tl, t)
+	for _, v := range getFilmTaskMap() {
+		tl = append(tl, v)
 	}
 	return tl
 }
 
 // GetFilmTaskById 通过Id获取当前任务信息
 func GetFilmTaskById(id string) (FilmCollectTask, error) {
-	var ft = FilmCollectTask{}
-	// 如果Id对应的task不存在则返回错误信息
-	if !db.Rdb.HExists(db.Cxt, config.FilmCrontabKey, id).Val() {
-		return ft, errors.New(" The task does not exist ")
+	tMap := getFilmTaskMap()
+	if t, ok := tMap[id]; ok {
+		return t, nil
 	}
-	data := db.Rdb.HGet(db.Cxt, config.FilmCrontabKey, id).Val()
-	err := json.Unmarshal([]byte(data), &ft)
-	return ft, err
+	return FilmCollectTask{}, errors.New(" The task does not exist ")
 }
 
-// UpdateFilmTask 更新定时任务信息(直接覆盖Id对应的定时任务信息) -- 后续待调整
+// UpdateFilmTask 更新定时任务信息(直接覆盖Id对应的定时任务信息)
 func UpdateFilmTask(t FilmCollectTask) {
 	SaveFilmTask(t)
 }
 
 // DelFilmTask 通过Id删除对应的定时任务信息
 func DelFilmTask(id string) {
-	db.Rdb.HDel(db.Cxt, config.FilmCrontabKey, id)
+	tMap := getFilmTaskMap()
+	delete(tMap, id)
+	if err := saveFilmTaskMap(tMap); err != nil {
+		log.Println("Delete FilmTask Failed: ", err)
+	}
 }
 
 // ExistTask 是否存在定时任务相关信息
 func ExistTask() bool {
-	return db.Rdb.Exists(db.Cxt, config.FilmCrontabKey).Val() == 1
+	return len(getFilmTaskMap()) > 0
 }

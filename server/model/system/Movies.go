@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Movie 影片基本信息
@@ -33,20 +33,22 @@ type Movie struct {
 
 // MovieBasicInfo 影片基本信息
 type MovieBasicInfo struct {
-	Id       int64  `json:"id"`       //影片Id
-	Cid      int64  `json:"cid"`      //分类ID
-	Pid      int64  `json:"pid"`      //一级分类ID
-	Name     string `json:"name"`     //片名
-	SubTitle string `json:"subTitle"` //子标题
-	CName    string `json:"cName"`    //分类名称
-	State    string `json:"state"`    //影片状态 正片|预告...
-	Picture  string `json:"picture"`  //简介图片
-	Actor    string `json:"actor"`    //主演
-	Director string `json:"director"` //导演
-	Blurb    string `json:"blurb"`    //简介, 不完整
-	Remarks  string `json:"remarks"`  // 更新情况
-	Area     string `json:"area"`     // 地区
-	Year     string `json:"year"`     //年份
+	Id       int64   `json:"id"`       //影片Id
+	Cid      int64   `json:"cid"`      //分类ID
+	Pid      int64   `json:"pid"`      //一级分类ID
+	Name     string  `json:"name"`     //片名
+	SubTitle string  `json:"subTitle"` //子标题
+	CName    string  `json:"cName"`    //分类名称
+	State    string  `json:"state"`    //影片状态 正片|预告...
+	Picture  string  `json:"picture"`  //简介图片
+	Actor    string  `json:"actor"`    //主演
+	Director string  `json:"director"` //导演
+	Blurb    string  `json:"blurb"`    //简介, 不完整
+	Remarks  string  `json:"remarks"`  // 更新情况
+	Area     string  `json:"area"`     // 地区
+	Year     string  `json:"year"`     //年份
+	Score    float64 `json:"score"`    //评分
+	Hits     int64   `json:"hits"`     //热度
 }
 
 // PlayItem 影视资源url信息
@@ -63,47 +65,45 @@ type FromList []string
 
 // MovieDetail 影片详情信息
 type MovieDetail struct {
-	Id          int64    `json:"id" gorm:"primaryKey"`      //影片Id
-	Mid         int64    `json:"mid"`                       //影片Id
-	Cid         int64    `json:"cid"`                       //分类ID
-	Pid         int64    `json:"pid"`                       //一级分类ID
-	Name        string   `json:"name"`                      //片名
-	Picture     string   `json:"picture"`                   //简介图片
-	SubTitle    string   `json:"subTitle"`                  //子标题
-	CName       string   `json:"cName"`                     //分类名称
-	EnName      string   `json:"enName"`                    //英文名
-	Initial     string   `json:"initial"`                   //首字母
-	ClassTag    string   `json:"classTag"`                  //分类标签
-	Actor       string   `json:"actor"`                     //主演
-	Director    string   `json:"director"`                  //导演
-	Writer      string   `json:"writer"`                    //作者
-	Blurb       string   `json:"blurb" gorm:"type:text"`    //简介, 残缺,不建议使用
-	Remarks     string   `json:"remarks"`                   // 更新情况
-	ReleaseDate string   `json:"releaseDate"`               //上映时间
-	Area        string   `json:"area"`                      // 地区
-	Language    string   `json:"language"`                  //语言
-	Year        string   `json:"year"`                      //年份
-	State       string   `json:"state"`                     //影片状态 正片|预告...
-	UpdateTime  string   `json:"updateTime"`                //更新时间
-	AddTime     int64    `json:"addTime"`                   //资源添加时间戳
-	DbId        int64    `json:"dbId"`                      //豆瓣id
-	DbScore     string   `json:"dbScore"`                   // 豆瓣评分
-	Hits        int64    `json:"hits"`                      //影片热度
-	Content     string   `json:"content" gorm:"type:text"`  //内容简介
-	PlayFrom    FromList `json:"playFrom" gorm:"type:json"` // 播放来源
-	DownFrom    string   `json:"DownFrom"`                  //下载来源 例: http
-	//PlaySeparator   string              `json:"playSeparator"` // 播放信息分隔符
-	PlayList     MoviePlayList `json:"playList" gorm:"type:json"`     //播放地址url
-	DownloadList MoviePlayList `json:"downloadList" gorm:"type:json"` // 下载url地址
+	Id           int64         `json:"id" gorm:"primaryKey"`                  //影片Id
+	Mid          int64         `json:"mid" gorm:"uniqueIndex:idx_detail_mid"` //采集站影片ID
+	Cid          int64         `json:"cid" gorm:"index:idx_detail_cid"`       //分类ID
+	Pid          int64         `json:"pid" gorm:"index:idx_detail_pid"`       //一级分类ID
+	Name         string        `json:"name" gorm:"type:text"`                 //片名
+	Picture      string        `json:"picture" gorm:"type:text"`              //简介图片
+	SubTitle     string        `json:"subTitle"`                              //子标题
+	CName        string        `json:"cName"`                                 //分类名称
+	EnName       string        `json:"enName"`                                //英文名
+	Initial      string        `json:"initial"`                               //首字母
+	ClassTag     string        `json:"classTag"`                              //分类标签
+	Actor        string        `json:"actor" gorm:"type:text"`                //主演
+	Director     string        `json:"director"`                              //导演
+	Writer       string        `json:"writer"`                                //作者
+	Blurb        string        `json:"blurb" gorm:"type:text"`                //简介, 残缺,不建议使用
+	Remarks      string        `json:"remarks"`                               // 更新情况
+	ReleaseDate  string        `json:"releaseDate"`                           //上映时间
+	Area         string        `json:"area"`                                  // 地区
+	Language     string        `json:"language"`                              //语言
+	Year         string        `json:"year"`                                  //年份
+	State        string        `json:"state"`                                 //影片状态 正片|预告...
+	UpdateTime   string        `json:"updateTime"`                            //更新时间
+	AddTime      int64         `json:"addTime"`                               //资源添加时间戳
+	DbId         int64         `json:"dbId" gorm:"index:idx_detail_dbid"`     //豆瓣id
+	DbScore      string        `json:"dbScore"`                               // 豆瓣评分
+	Hits         int64         `json:"hits"`                                  //影片热度
+	Content      string        `json:"content" gorm:"type:text"`              //内容简介
+	PlayFrom     FromList      `json:"playFrom" gorm:"type:text"`             // 播放来源
+	DownFrom     string        `json:"DownFrom"`                              //下载来源 例: http
+	PlayList     MoviePlayList `json:"playList" gorm:"type:text"`             //播放地址url
+	DownloadList MoviePlayList `json:"downloadList" gorm:"type:text"`         // 下载url地址
 }
 
 type SlaveMovieInfo struct {
-	Id  int64  `json:"id" gorm:"primaryKey"` // 自增ID
-	Sid string `json:"sid"`                  // 采集站标识ID
-	//Name      string  `json:"name"`	// 影片名称
-	Mid      string        `json:"mid"`  // 归一匹配ID
-	DbId     int64         `json:"dbId"` //豆瓣ID 可能为空
-	PlayList MoviePlayList `json:"playList" gorm:"type:json"`
+	Id       int64         `json:"id" gorm:"primaryKey"`             // 自增ID
+	Sid      string        `json:"sid" gorm:"index:idx_slave_sid"`   // 采集站标识ID
+	Mid      string        `json:"mid" gorm:"index:idx_slave_mid"`   // 归一匹配ID
+	DbId     int64         `json:"dbId" gorm:"index:idx_slave_dbid"` //豆瓣ID 可能为空
+	PlayList MoviePlayList `json:"playList" gorm:"type:text"`        // 播放地址
 }
 
 // TableName 设置MovieDetail表的表名
@@ -120,10 +120,8 @@ func (m *SlaveMovieInfo) TableName() string {
 
 // CreateMovieDetailTable 创建存储检索信息的数据表
 func CreateMovieDetailTable() {
-	// 如果不存在则创建表 并设置自增ID初始值为10000
 	if !ExistMovieDetailTable() {
-		err := db.Mdb.AutoMigrate(&MovieDetail{})
-		if err != nil {
+		if err := db.Mdb.AutoMigrate(&MovieDetail{}); err != nil {
 			log.Println("Create Table MovieDetailsTable Failed: ", err)
 		}
 	}
@@ -137,24 +135,21 @@ func ExistMovieDetailTable() bool {
 // ResetMovieDetailTable 重置 MovieDetailTable
 func ResetMovieDetailTable() {
 	var m MovieDetail
-	err := db.Mdb.Exec(fmt.Sprintf("TRUNCATE TABLE %s", m.TableName())).Error
-	if err != nil {
+	if err := db.TruncateTable(m.TableName()); err != nil {
 		log.Println("MovieDetailTable Reset Error: ", err)
 	}
 }
 
-// CreateSlaveMovieInfoTable 创建存储检索信息的数据表
+// CreateSlaveMovieInfoTable 创建附属站点信息表
 func CreateSlaveMovieInfoTable() {
-	// 如果不存在则创建表 并设置自增ID初始值为10000
 	if !ExistSlaveMovieInfoTable() {
-		err := db.Mdb.AutoMigrate(&SlaveMovieInfo{})
-		if err != nil {
+		if err := db.Mdb.AutoMigrate(&SlaveMovieInfo{}); err != nil {
 			log.Println("Create Table SlaveMovieInfoTable Failed: ", err)
 		}
 	}
 }
 
-// ExistSlaveMovieInfoTable 检测是否存在 MovieDetails表
+// ExistSlaveMovieInfoTable 检测是否存在 SlaveMovieInfo 表
 func ExistSlaveMovieInfoTable() bool {
 	return db.Mdb.Migrator().HasTable(&SlaveMovieInfo{})
 }
@@ -162,53 +157,37 @@ func ExistSlaveMovieInfoTable() bool {
 // ResetSlaveMovieInfoTable 重置 SlaveMovieInfoTable (附属站点数据表一般不会单独重置)
 func ResetSlaveMovieInfoTable() {
 	var s SlaveMovieInfo
-	err := db.Mdb.Exec(fmt.Sprintf("TRUNCATE TABLE %s", s.TableName())).Error
-	if err != nil {
+	if err := db.TruncateTable(s.TableName()); err != nil {
 		log.Println("SlaveMovieInfoTable Reset Error: ", err)
 	}
 }
 
 // DelSlaveMovieInfos 删除表中对应站点的数据信息
 func DelSlaveMovieInfos(id string) {
-	// 一次删除过多数据会锁表, 因此直接截断表
-
-	//if err := db.Mdb.Where("sid = ?", id).Delete(&SlaveMovieInfo{}).Error; err != nil {
-	//	log.Println("Delete SlaveMovieInfos  Error: ", err)
-	//}
+	// 一次删除过多数据会锁表, 因此此处不做处理
 }
 
-// AddMovieDetailIndex 添加详情表索引
+// AddMovieDetailIndex 补全详情表索引
 func AddMovieDetailIndex() {
-	var m MovieDetail
-	tableName := m.TableName()
-	// 添加索引
-	db.Mdb.Exec(fmt.Sprintf("CREATE UNIQUE INDEX idx_mid ON %s (mid)", tableName))
+	if err := db.Mdb.AutoMigrate(&MovieDetail{}); err != nil {
+		log.Println("Add MovieDetail Index Failed: ", err)
+	}
 }
 
-// AddSlaveMovieInfoIndex 添加附属站点信息表索引
+// AddSlaveMovieInfoIndex 补全附属站点信息表索引
 func AddSlaveMovieInfoIndex() {
-	var s SlaveMovieInfo
-	tableName := s.TableName()
-	// 如果不存在索引则创建对应索引
-	if !db.Mdb.Migrator().HasIndex(&s, "idx_mid") {
-		// 添加索引
-		//db.Mdb.Exec(fmt.Sprintf("CREATE INDEX idx_sid ON %s (sid DESC)", tableName))
-		//db.Mdb.Exec(fmt.Sprintf("CREATE INDEX idx_mid ON %s (mid DESC)", tableName))
-		//db.Mdb.Exec(fmt.Sprintf("CREATE INDEX idx_dbId ON %s (db_id DESC, sid DESC)", tableName))
-		db.Mdb.Exec(fmt.Sprintf("ALTER TABLE %s ADD INDEX idx_mid (mid DESC),ADD INDEX idx_ds (db_id DESC, sid DESC)", tableName))
+	if err := db.Mdb.AutoMigrate(&SlaveMovieInfo{}); err != nil {
+		log.Println("Add SlaveMovieInfo Index Failed: ", err)
 	}
 }
 
 // =================================== column序列化 接口========================================================
 
 func (m *MoviePlayList) Scan(value interface{}) error {
-	if value == nil {
+	b, ok := toBytes(value)
+	if !ok {
 		*m = nil
 		return nil
-	}
-	b, ok := value.([]byte)
-	if !ok {
-		return errors.New("MoviePlayList serialization failed, value is not []byte")
 	}
 	return json.Unmarshal(b, m)
 }
@@ -221,13 +200,10 @@ func (m MoviePlayList) Value() (driver.Value, error) {
 }
 
 func (fl *FromList) Scan(value interface{}) error {
-	if value == nil {
+	b, ok := toBytes(value)
+	if !ok {
 		*fl = nil
 		return nil
-	}
-	b, ok := value.([]byte)
-	if !ok {
-		return errors.New("FromList serialization failed, value is not []byte")
 	}
 	return json.Unmarshal(b, fl)
 }
@@ -239,84 +215,78 @@ func (fl FromList) Value() (driver.Value, error) {
 	return json.Marshal(fl)
 }
 
+// toBytes 兼容不同数据库驱动返回的 []byte / string 类型
+func toBytes(value interface{}) ([]byte, bool) {
+	switch v := value.(type) {
+	case nil:
+		return nil, false
+	case []byte:
+		return v, true
+	case string:
+		return []byte(v), true
+	default:
+		return nil, false
+	}
+}
+
 // =================================== Spider数据处理 ========================================================
 
-// SaveDetails 保存影片详情信息到redis中 格式: MovieDetail:Cid?:Id?
+// SaveDetails 批量保存影片详情与检索信息
 func SaveDetails(ml []MovieDetail) (err error) {
-	// 1. 先将详情信息存入 MovieDetail表中
-	if err = db.Mdb.Create(&ml).Error; err != nil {
+	if len(ml) <= 0 {
+		return nil
+	}
+	if err = db.Mdb.CreateInBatches(&ml, 200).Error; err != nil {
+		log.Println("影片详情信息保存失败: ", err)
+		return err
+	}
+	BatchSaveSearchInfo(ml)
+	return err
+}
+
+// UpsertMovieDetails 采集到的影片详情直接写入数据表, 已存在则更新
+func UpsertMovieDetails(ml []MovieDetail) error {
+	if len(ml) <= 0 {
+		return nil
+	}
+	err := db.Mdb.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "mid"}},
+		DoUpdates: clause.AssignmentColumns([]string{"play_list", "download_list", "remarks", "state",
+			"update_time", "add_time", "db_score", "hits", "picture", "content", "class_tag"}),
+	}).CreateInBatches(&ml, 200).Error
+	if err != nil {
 		log.Println("影片详情信息保存失败: ", err)
 	}
-	// 2. 将详情信息转化为SearchInfo并保存
-	BatchSaveSearchInfo(ml)
 	return err
 }
 
 // SaveDetail 保存单部影片信息
 func SaveDetail(m MovieDetail) (err error) {
-	// 1. 转换 detail信息 searchInfo
-	searchInfo := ConvertSearchInfo(m)
-	// 2. 保存 Search tag 到 redis中 只存储用于检索对应影片的关键字信息
-	SaveSearchTag(searchInfo)
-	// 3. 将影片详情信息保存到 MovieDetails表中
-
-	// 4. 先查询数据库中是否存在对应记录 ,如果不存在对应记录则 保存当前记录
-	tx := db.Mdb.Begin()
-	if !ExistMovieDetailByMid(m.Mid) {
-		// 执行插入操作
-		if err := tx.Create(&m).Error; err != nil {
-			tx.Rollback()
-			return err
-		}
-	} else {
-		// 只对会变化的字段进行更新
-		err := tx.Model(&MovieDetail{}).Where("mid", m.Mid).Updates(MovieDetail{PlayList: m.PlayList, DownloadList: m.DownloadList,
-			Remarks: m.Remarks, State: m.State, UpdateTime: m.UpdateTime, AddTime: m.AddTime, DbScore: m.DbScore, Hits: m.Hits}).Error
-		if err != nil {
-			tx.Rollback()
-			return err
-		}
+	// 1. 保存影片详情信息
+	if err = UpsertMovieDetails([]MovieDetail{m}); err != nil {
+		return err
 	}
-	// 提交事务
-	tx.Commit()
-
-	// 保存影片检索信息到searchTable
-	err = SaveSearchInfo(searchInfo)
-	return err
-
+	// 2. 转换 detail信息 并保存检索信息
+	return SaveSearchInfo(ConvertSearchInfo(m))
 }
 
 // BatchUpdateDetails 保存或更新detail数据
 func BatchUpdateDetails(ml []MovieDetail) (err error) {
-	// 先将details批量保存或更新
+	if err = UpsertMovieDetails(ml); err != nil {
+		return err
+	}
 	for _, m := range ml {
-		if !ExistMovieDetailByMid(m.Mid) {
-			// 执行插入操作
-			if err := db.Mdb.Create(&m).Error; err != nil {
-				return err
-			}
-		} else {
-			// 只对会变化的字段进行更新
-			err := db.Mdb.Model(&MovieDetail{}).Where("mid", m.Mid).Updates(MovieDetail{PlayList: m.PlayList, DownloadList: m.DownloadList,
-				Remarks: m.Remarks, State: m.State, UpdateTime: m.UpdateTime, AddTime: m.AddTime, DbScore: m.DbScore, Hits: m.Hits}).Error
-			if err != nil {
-				return err
-			}
-		}
-		// 转化处理searchInfo信息s
-		s := ConvertSearchInfo(m)
-		// 保存searchInfo信息
-		if err := SaveSearchInfo(s); err != nil {
-			return err
+		if err := SaveSearchInfo(ConvertSearchInfo(m)); err != nil {
+			log.Println("Save SearchInfo Failed: ", err)
 		}
 	}
-	return err
+	return nil
 }
 
 // ExistMovieDetailByMid 通过mid判断是否存在对应信息
 func ExistMovieDetailByMid(mid int64) bool {
 	var count int64
-	db.Mdb.Model(&MovieDetail{}).Where("mid", mid).Count(&count)
+	db.Mdb.Model(&MovieDetail{}).Where("mid = ?", mid).Count(&count)
 	return count > 0
 }
 
@@ -325,7 +295,7 @@ func SaveSitePlayList(sl []SlaveMovieInfo) (err error) {
 	if len(sl) <= 0 {
 		return nil
 	}
-	if err = db.Mdb.Create(&sl).Error; err != nil {
+	if err = db.Mdb.CreateInBatches(&sl, 200).Error; err != nil {
 		log.Println("附属站点影片信息保存失败: ", err)
 	}
 	return err
@@ -340,18 +310,19 @@ func UpdateSitePlayList(id string, ml []MovieDetail) (err error) {
 	var sl []SlaveMovieInfo
 	for _, m := range ml {
 		s := SlaveMovieInfo{Sid: id, Mid: GenerateHashKey(m.Name), DbId: m.DbId, PlayList: m.PlayList}
-		// 查询表中是否已经存在对应的数据记录, 如果有则更新, 无则追加到切片中统一处理, id =-1 表示不存在对应数据
-		if id := ExistSlaveMovieInfo(s); id > 0 {
-			if err = db.Mdb.Model(&s).Where("id", id).Updates(s).Error; err != nil {
+		// 查询表中是否已经存在对应的数据记录, 如果有则更新, 无则追加到切片中统一处理
+		if sid := ExistSlaveMovieInfo(s); sid > 0 {
+			if err = db.Mdb.Model(&SlaveMovieInfo{}).Where("id = ?", sid).Updates(map[string]interface{}{
+				"play_list": s.PlayList, "mid": s.Mid}).Error; err != nil {
 				log.Println("附属站点影片信息更新失败: ", err)
 			}
 			continue
 		}
 		sl = append(sl, s)
 	}
-	// 将处理后的结果存储到 SalveMovieInfo表中
+	// 将处理后的结果存储到 SlaveMovieInfo表中
 	if len(sl) > 0 {
-		if err = db.Mdb.Create(&sl).Error; err != nil {
+		if err = db.Mdb.CreateInBatches(&sl, 200).Error; err != nil {
 			log.Println("附属站点影片信息保存失败: ", err)
 		}
 	}
@@ -360,27 +331,25 @@ func UpdateSitePlayList(id string, ml []MovieDetail) (err error) {
 
 // BatchUpdateSlaveInfo 批量更新SlaveMovieInfo
 func BatchUpdateSlaveInfo(sl []SlaveMovieInfo) (err error) {
-	// 如果ml 为空则直接返回
 	if len(sl) <= 0 {
 		return nil
 	}
-	//
-	var rl []SlaveMovieInfo
+	var insert []SlaveMovieInfo
 	for _, s := range sl {
 		if id := ExistSlaveMovieInfo(s); id > 0 {
-			if err = db.Mdb.Model(&s).Where("id", id).Updates(s).Error; err != nil {
+			if err = db.Mdb.Model(&SlaveMovieInfo{}).Where("id = ?", id).Updates(map[string]interface{}{
+				"play_list": s.PlayList}).Error; err != nil {
 				log.Println("附属站点影片信息更新失败: ", err)
 			}
 			continue
 		}
-		rl = append(rl, s)
+		insert = append(insert, s)
 	}
-	if len(sl) > 0 {
-		if err = db.Mdb.Create(&sl).Error; err != nil {
+	if len(insert) > 0 {
+		if err = db.Mdb.CreateInBatches(&insert, 200).Error; err != nil {
 			log.Println("附属站点影片信息保存失败: ", err)
 		}
 	}
-
 	return err
 }
 
@@ -388,229 +357,67 @@ func BatchUpdateSlaveInfo(sl []SlaveMovieInfo) (err error) {
 func DelSlaveInfoBySid(id string) {
 	// 查询表中是否存在对应采集站的数据信息
 	var count int64
-	db.Mdb.Model(&SlaveMovieInfo{}).Count(&count).Where("sid = ?", id)
-	// 如果存在对应数据,则进行后续操作
-	if count > 0 {
-		for {
-			res := db.Mdb.Where("sid = ?", id).Limit(5000).Delete(&SlaveMovieInfo{})
-			if res.Error != nil {
-				log.Println("Delete SlaveMovieInfo Failed: ", res.Error)
-				break
-			}
-			if res.RowsAffected == 0 {
-				log.Println("Delete SlaveMovieInfo Over !!!")
-				break
-			}
-			// 短暂休眠, 防止mysql紊乱
-			time.Sleep(100 * time.Millisecond)
-		}
+	db.Mdb.Model(&SlaveMovieInfo{}).Where("sid = ?", id).Count(&count)
+	if count <= 0 {
+		return
 	}
-
+	for {
+		res := db.Mdb.Where("sid = ?", id).Limit(5000).Delete(&SlaveMovieInfo{})
+		if res.Error != nil {
+			log.Println("Delete SlaveMovieInfo Failed: ", res.Error)
+			break
+		}
+		if res.RowsAffected == 0 {
+			log.Println("Delete SlaveMovieInfo Over !!!")
+			break
+		}
+		// 短暂休眠, 防止数据库压力过大
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
-// ExistSlaveMovieInfo 查询对应记录, 如果存在则返还id, 不存在则返还 -1
+// ExistSlaveMovieInfo 查询对应记录, 如果存在则返还id, 不存在则返还 0
 func ExistSlaveMovieInfo(s SlaveMovieInfo) int64 {
 	var id int64
-	if err := db.Mdb.Model(&SlaveMovieInfo{}).Select("id").Where("sid = ? AND (mid = ? OR db_id = ?)", s.Sid, s.Mid, s.DbId).First(&id).Error; err != nil {
-		// 如果错误类型为gorm.ErrRecordNotFound, 直接返回 0
+	if err := db.Mdb.Model(&SlaveMovieInfo{}).Select("id").
+		Where("sid = ? AND (mid = ? OR db_id = ?)", s.Sid, s.Mid, s.DbId).First(&id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0
 		}
-		// 如果是其他异常则输出异常信息并返回 -1
 		log.Println("Find SlaveMovieInfo Failed: ", err)
-		return -1
+		return 0
 	}
 	return id
 }
 
-// =================================== Spider数据处理--Redis转存 ========================================================
+// =================================== Spider数据处理--缓存 ========================================================
 
-// MovieDetailCache 主站点数据采集先缓存到redis
-func MovieDetailCache(ml []MovieDetail) error {
-	// 以mid为key将数据存储到redis的hash中
-	var data = make(map[string]string)
-	for _, m := range ml {
-		r, _ := json.Marshal(m)
-		data[strconv.FormatInt(m.Mid, 10)] = string(r)
-	}
-	return db.Rdb.HSet(db.Cxt, config.MovieDetailKey, data).Err()
-}
-
-// SlaveDetailCache 附属站点影片信息缓存
-func SlaveDetailCache(id string, ml []MovieDetail) error {
-	// 以mid为key将数据存储到redis的hash中
-	var data = make(map[string]string)
-	for _, m := range ml {
-		// 只执行保存操作, 不考虑更新情况
-		s := SlaveMovieInfo{Sid: id, Mid: GenerateHashKey(m.Name), DbId: m.DbId, PlayList: m.PlayList}
-		r, _ := json.Marshal(s)
-		// redis中的存储key优先db_id
-		if s.DbId > 0 {
-			data[fmt.Sprintf("%d", s.DbId)] = string(r)
-		} else {
-			data[s.Mid] = string(r)
-		}
-	}
-	// 使用 Sid:Mid为key, 用以区分不同站点数据
-	return db.Rdb.HSet(db.Cxt, fmt.Sprintf(config.MultipleSiteDetailKey, id), data).Err()
-}
-
-// GetSlaveDetailInCache 从redis缓存中获取播放信息
-func GetSlaveDetailInCache(sid, mid string) SlaveMovieInfo {
-	// 初始化返回值
-	var s SlaveMovieInfo
-	v, err := db.Rdb.HGet(db.Cxt, fmt.Sprintf(config.MultipleSiteDetailKey, sid), mid).Result()
-	if err != nil {
-		// 如果没有获取到对应值, 则直接continue
-		//log.Println("Get MultipleSiteDetail Failed: ", err)
-		return s
-	}
-	// 如果获取到数据则直接退出本次循环
-	_ = json.Unmarshal([]byte(v), &s)
-	return s
-}
-
-// SyncMovieDetail 同步redis中的影片数据到mysql中
+// SyncMovieDetail 同步采集数据(数据已直接入库, 保留方法以兼容定时任务)
 func SyncMovieDetail(sid string, grade SourceGrade, mode int) {
-	// 初始化游标
-	var cursor uint64 = 0
-	// 根据采集站的类型 Master | Slave 进行不同的处理逻辑
-	switch grade {
-	case MasterCollect:
-		// 循环扫描detail信息, 存储完成后进行删除
-		for {
-			vs, nextCursor, err := db.Rdb.HScan(db.Cxt, config.MovieDetailKey, cursor, "*", config.FilmScanSize).Result()
-			if err != nil {
-				log.Println("ScanMovieDetail Failed: ", err)
-			}
-			if len(vs) > 0 {
-				var ks []string
-				var ml []MovieDetail
-				for i := 0; i < len(vs); i += 2 {
-					ks = append(ks, vs[i])
-					var m MovieDetail
-					_ = json.Unmarshal([]byte(vs[i+1]), &m)
-					ml = append(ml, m)
-				}
-				// 批量保存movieDetail
-				switch mode {
-				case 0:
-					// 执行全量保存
-					if err := SaveDetails(ml); err != nil {
-						log.Println("SyncMovieDetail AllSave Failed: ", err)
-					}
-				case 1:
-					// 执行更新
-					if err := BatchUpdateDetails(ml); err != nil {
-						log.Println("SyncMovieDetail SaveOrUpdate Failed: ", err)
-					}
-				default:
-					log.Println("Synchronization Mode Exception:", mode)
-				}
-
-				// 删除已提取的元素
-				if err := db.Rdb.HDel(db.Cxt, config.MovieDetailKey, ks...).Err(); err != nil {
-					log.Println("DeleteMovieDetailCache Failed: ", err)
-				}
-			}
-			// 更新游标
-			cursor = nextCursor
-			// 如果游标归零则结束循环同步
-			if cursor <= 0 {
-				break
-			}
-		}
-	case SlaveCollect:
-		// 循环扫描detail信息, 存储完成后进行删除
-		for {
-			vs, nextCursor, err := db.Rdb.HScan(db.Cxt, fmt.Sprintf(config.MultipleSiteDetailKey, sid), cursor, "", config.FilmScanSize).Result()
-			if err != nil {
-				log.Println("ScanSlaveDetail Failed: ", err)
-			}
-			if len(vs) > 0 {
-				var ks []string
-				var sl []SlaveMovieInfo
-				for i := 0; i < len(vs); i += 2 {
-					ks = append(ks, vs[i])
-					var s SlaveMovieInfo
-					_ = json.Unmarshal([]byte(vs[i+1]), &s)
-					sl = append(sl, s)
-				}
-				// 批量保存movieDetail
-				switch mode {
-				case 0:
-					// 执行全量保存
-					if err := SaveSitePlayList(sl); err != nil {
-						log.Println("SyncSlaveDetail AllSave Failed: ", err)
-					}
-				case 1:
-					// 执行更新
-					if err := BatchUpdateSlaveInfo(sl); err != nil {
-						log.Println("SyncSlaveDetail SaveOrUpdate Failed: ", err)
-					}
-				default:
-					log.Println("Synchronization Mode Exception:", mode)
-				}
-				// 删除已提取的元素
-				if err := db.Rdb.HDel(db.Cxt, fmt.Sprintf(config.MultipleSiteDetailKey, sid), ks...).Err(); err != nil {
-					log.Println("DeleteSlaveDetailCache Failed: ", err)
-				}
-			}
-			// 更新游标
-			cursor = nextCursor
-			// 如果游标归零则结束循环同步
-			if cursor == 0 {
-				break
-			}
-		}
-	}
-
+	log.Printf("SyncMovieDetail: collect data is written directly to database, skip [%s]\n", sid)
 }
 
-// ============================ APi接口 ==================================================
+// =================================== APi接口 ==================================================
 
 // GetDetailByMid 获取影片对应的详情信息
 func GetDetailByMid(mid int64) MovieDetail {
-	// 初始化返回值
 	var m MovieDetail
-	// 从redis获取对应的影片信息
-	v, err := db.Rdb.HGet(db.Cxt, config.MovieDetailKey, strconv.FormatInt(mid, 10)).Result()
-	if err != nil {
-		// 如果没有获取到对应值, 则去mysql中进行查找
-		if errors.Is(err, redis.Nil) {
-			if err := db.Mdb.Where("mid = ?", mid).Find(&m).Error; err != nil {
-				log.Println("Find BasicInfo Failed: ", err)
-				return m
-			}
-			// 执行本地图片匹配
-			ReplaceDetailPic(&m)
-			return m
-		}
+	if err := db.Mdb.Where("mid = ?", mid).Limit(1).Find(&m).Error; err != nil {
 		log.Println("Find MovieDetail Failed: ", err)
 		return m
 	}
-	// 如果获取到对应值,则进行反序列化
-	_ = json.Unmarshal([]byte(v), &m)
+	// 执行本地图片匹配
+	ReplaceDetailPic(&m)
 	return m
-	//var d MovieDetail
-	//// 查询mid对应的影片详情信息, 只查询部分字段
-	//if err := db.Mdb.Model(&MovieDetail{}).Where("mid = ?", mid).First(&d).Error; err != nil {
-	//	log.Println("Find MovieDetail Failed: ", err)
-	//	return d
-	//}
-	//// 执行本地图片匹配
-	//ReplaceDetailPic(&d)
-	//return d
 }
 
 // GetBasicInfoByMid 获取Id对应的影片基本信息
 func GetBasicInfoByMid(mid int64) MovieBasicInfo {
-	// 通过id查询满足条件的影片基本信息
 	var basic MovieBasicInfo
 	var d MovieDetail
 	// 查询mid对应的影片详情信息, 只查询部分字段
 	if err := db.Mdb.Model(&MovieDetail{}).Select("id, mid, cid, pid, name, sub_title, c_name, state, picture, actor, director,"+
-		" content, remarks, area, year").Where("mid = ?", mid).First(&d).Error; err != nil {
+		" content, remarks, area, year, db_score, hits").Where("mid = ?", mid).First(&d).Error; err != nil {
 		log.Println("Find MovieDetail Failed: ", err)
 		return basic
 	}
@@ -621,64 +428,30 @@ func GetBasicInfoByMid(mid int64) MovieBasicInfo {
 	return basic
 }
 
-// GetBasicInfoByIds 通过searchInfo 获取影片的基本信息
+// GetBasicInfoByIds 通过searchInfo 获取影片的基本信息, 返回顺序与传入的ids一致
 func GetBasicInfoByIds(ids []int64) []MovieBasicInfo {
 	// 初始化返回值
 	var l []MovieBasicInfo
-	// 首先从redis中获取影片的最新信息, 如果没有则转为去mysql表中获取
-	var ks []string
-	for _, id := range ids {
-		ks = append(ks, strconv.FormatInt(id, 10))
-	}
-	// 一次性获取所有
-	vs, err := db.Rdb.HMGet(db.Cxt, config.MovieDetailKey, ks...).Result()
-	if err != nil {
-		log.Println("Find MovieDetail Failed: ", err)
+	if len(ids) <= 0 {
 		return l
 	}
-	// 迭代转换 basicInfo, 并将未获取到值的id进行整合
-	var newIds []int64
 	var ml []MovieDetail
-	if len(vs) > 0 {
-		for i, v := range vs {
-			if v != nil {
-				var m MovieDetail
-				_ = json.Unmarshal([]byte(v.(string)), &m)
-				ReplaceDetailPic(&m)
-				l = append(l, ConvertBasicInfo(m))
-			} else {
-				newIds = append(newIds, ids[i])
-			}
+	if err := db.Mdb.Model(&MovieDetail{}).Select("id, mid, cid, pid, name, sub_title, c_name, state, picture, actor, director,"+
+		" content, remarks, area, year, db_score, hits").Where("mid IN ?", ids).Find(&ml).Error; err != nil {
+		log.Println("BatchFind BasicInfo Failed: ", err)
+		return nil
+	}
+	// 按传入的 ids 顺序组装返回数据
+	bMap := make(map[int64]MovieBasicInfo, len(ml))
+	for _, m := range ml {
+		ReplaceDetailPic(&m)
+		bMap[m.Mid] = ConvertBasicInfo(m)
+	}
+	for _, id := range ids {
+		if b, ok := bMap[id]; ok {
+			l = append(l, b)
 		}
 	}
-	// 如果存在nil值,则去mysql进行补全
-	if len(newIds) > 0 {
-		if err := db.Mdb.Model(&MovieDetail{}).Select("id, mid, cid, pid, name, sub_title, c_name, state, picture, actor, director,"+
-			" content, remarks, area, year").Where("mid IN (?)", newIds).Find(&ml).Error; err != nil {
-			log.Println("BatchFind BasicInfo Failed: ", err)
-			return nil
-		}
-		for _, m := range ml {
-			// 执行本地图片匹配
-			ReplaceDetailPic(&m)
-			l = append(l, ConvertBasicInfo(m))
-		}
-	}
-
-	//var ml []MovieDetail
-	//var l []MovieBasicInfo
-	// 使用in查询, 一次性拿到满足条件的数据
-	//if err := db.Mdb.Model(&MovieDetail{}).Select("id, mid, cid, pid, name, sub_title, c_name, state, picture, actor, director,"+
-	//	" content, remarks, area, year").Where("mid IN (?)", ids).Find(&ml).Error; err != nil {
-	//	log.Println("BatchFind BasicInfo Failed: ", err)
-	//	return nil
-	//}
-	//// 将查询到的结果批量转化为BasicInfo
-	//for _, m := range ml {
-	//	// 执行本地图片匹配
-	//	ReplaceDetailPic(&m)
-	//	l = append(l, ConvertBasicInfo(m))
-	//}
 	return l
 }
 
@@ -686,12 +459,13 @@ func GetBasicInfoByIds(ids []int64) []MovieBasicInfo {
 func GetMovieListByPid(pid int64, page *Page) []MovieBasicInfo {
 	// 返回分页参数
 	var count int64
-	db.Mdb.Model(&SearchInfo{}).Where("pid", pid).Count(&count)
+	db.Mdb.Model(&SearchInfo{}).Where("pid = ?", pid).Count(&count)
 	page.Total = int(count)
 	page.PageCount = int((page.Total + page.PageSize - 1) / page.PageSize)
 	// 通过Search表查询
 	var ids []int64
-	if err := db.Mdb.Model(&SearchInfo{}).Limit(page.PageSize).Offset((page.Current-1)*page.PageSize).Select("mid").Where("pid", pid).Order("update_stamp DESC").Find(&ids).Error; err != nil {
+	if err := db.Mdb.Model(&SearchInfo{}).Limit(page.PageSize).Offset((page.Current-1)*page.PageSize).
+		Select("mid").Where("pid = ?", pid).Order("update_stamp DESC").Find(&ids).Error; err != nil {
 		log.Println(err)
 		return nil
 	}
@@ -703,131 +477,90 @@ func GetMovieListByPid(pid int64, page *Page) []MovieBasicInfo {
 func GetMovieListByCid(cid int64, page *Page) []MovieBasicInfo {
 	// 返回分页参数
 	var count int64
-	db.Mdb.Model(&SearchInfo{}).Where("cid", cid).Count(&count)
+	db.Mdb.Model(&SearchInfo{}).Where("cid = ?", cid).Count(&count)
 	page.Total = int(count)
 	page.PageCount = int((page.Total + page.PageSize - 1) / page.PageSize)
 	// 进行具体的信息查询
 	var ids []int64
-	if err := db.Mdb.Limit(page.PageSize).Offset((page.Current-1)*page.PageSize).Select("mid").Where("cid", cid).Order("update_stamp DESC").Find(&ids).Error; err != nil {
+	if err := db.Mdb.Model(&SearchInfo{}).Limit(page.PageSize).Offset((page.Current-1)*page.PageSize).
+		Select("mid").Where("cid = ?", cid).Order("update_stamp DESC").Find(&ids).Error; err != nil {
 		log.Println(err)
 		return nil
 	}
-	// 通过影片ID去redis中获取id对应数据信息
 	return GetBasicInfoByIds(ids)
 }
 
-// GetRelateMovieBasicInfo GetRelateMovie 根据 name, cid, pid, classTag 获取相关影片
+// GetRelateMovieBasicInfo 根据 name, cid, pid, classTag 获取相关影片
 func GetRelateMovieBasicInfo(search SearchInfo, page *Page) []MovieBasicInfo {
 	/*
 		根据当前影片信息匹配相关的影片
-		1. 分类Cid,
-		2. 如果影片名称含有第x季 则根据影片名进行模糊匹配
-		3. class_tag 剧情内容匹配, 切分后使用 or 进行匹配
-		4. area 地区
-		5. 语言 Language
+		1. 名称相似
+		2. 同属二级分类且剧情标签有交集
 	*/
-	// sql 拼接查询条件
-	sql := ""
-
-	// 优先进行名称相似匹配, 先对影片名称进行精简, 只保留主体用于匹配同系列影片
+	if page.Current <= 0 {
+		page.Current = 1
+	}
+	if page.PageSize <= 0 {
+		page.PageSize = 14
+	}
+	// 名称精简后用于模糊匹配同系列影片
 	name := util.CleanFilmName(search.Name)
-	//sql = fmt.Sprintf(`select mid from %s where (name LIKE "%%%s%%" or sub_title LIKE "%%%[2]s%%") AND cid=%d AND search.deleted_at IS NULL union`, search.TableName(), name, search.Cid)
-	sql = fmt.Sprintf(`select mid from %s where MATCH(name, sub_title) AGAINST('%s') AND cid=%d AND search.deleted_at IS NULL union`, search.TableName(), name, search.Cid)
-
-	// 添加其他相似匹配规则 同属二级分类
-	sql = fmt.Sprintf(`%s (select mid from %s where cid=%d AND`, sql, search.TableName(), search.Cid)
-	// 根据剧情标签查找相似影片, classTag 使用的分隔符为 , | /首先去除 classTag 中包含的所有空格
-	search.ClassTag = strings.ReplaceAll(search.ClassTag, " ", "")
-	// 如果 classTag 中包含分割符则进行拆分匹配
-	//cl := strings.Split(util.FormatSpecialChar(search.ClassTag), ",")
-	// 将
-	search.ClassTag = strings.ReplaceAll(util.FormatSpecialChar(search.ClassTag), ",", " ")
-	//if len(cl) > 0 {
-	//	s := "("
-	//	for _, c := range cl {
-	//		//s = fmt.Sprintf(`%s class_tag like "%%%s%%" OR`, s, c)
-	//		s = fmt.Sprintf(`%s class_tag like "%%%s%%" OR`, s, c)
-	//	}
-	//	sql = fmt.Sprintf("%s %s)", sql, strings.TrimSuffix(s, "OR"))
-	//	sql = fmt.Sprintf("%s %s)", sql, strings.TrimSuffix(s, "OR"))
-	//} else {
-	//	sql = fmt.Sprintf(`%s class_tag like "%%%s%%"`, sql, search.ClassTag)
-	//}
-	sql = fmt.Sprintf(`%s MATCH(class_tag) AGAINST('%s')`, sql, search.ClassTag)
-	// 除名称外的相似影片使用随机排序
-	//sql = fmt.Sprintf("%s ORDER BY RAND() limit %d,%d)", sql, page.Current, page.PageSize)
-	sql = fmt.Sprintf("%s AND search.deleted_at IS NULL limit %d,%d)", sql, page.Current, page.PageSize)
-	// 条件拼接完成后加上limit参数
-	sql = fmt.Sprintf("(%s)  limit %d,%d", sql, page.Current, page.PageSize)
-	// 执行sql, 获取满足条件的影片mid切片
+	if len(name) <= 0 {
+		name = search.Name
+	}
+	kw := likeKeyword(name)
+	conds := []string{"name LIKE ?", "sub_title LIKE ?"}
+	args := []interface{}{kw, kw}
+	// classTag 分隔符统一后按标签匹配
+	tags := strings.ReplaceAll(util.FormatSpecialChar(strings.ReplaceAll(search.ClassTag, " ", "")), ",", ",")
+	for _, t := range strings.Split(tags, ",") {
+		if len(t) <= 0 {
+			continue
+		}
+		conds = append(conds, "class_tag LIKE ?")
+		args = append(args, likeKeyword(t))
+	}
+	qw := db.Mdb.Model(&SearchInfo{}).Select("mid").Where("cid = ?", search.Cid).
+		Where("("+strings.Join(conds, " OR ")+")", args...).
+		Where("mid <> ?", search.Mid)
+	// 排除当前影片后不足一页时, 退回同一分类下的热门影片
 	var ids []int64
-	db.Mdb.Raw(sql).Scan(&ids)
-	// 通过 ids 获取影片基本信息,并返回
+	if err := qw.Order("hits DESC, update_stamp DESC").Limit(page.PageSize).
+		Offset((page.Current - 1) * page.PageSize).Find(&ids).Error; err != nil {
+		log.Println("Find RelateMovie Failed: ", err)
+		return nil
+	}
+	if len(ids) <= 0 {
+		db.Mdb.Model(&SearchInfo{}).Select("mid").Where("cid = ? AND mid <> ?", search.Cid, search.Mid).
+			Order("hits DESC").Limit(page.PageSize).Find(&ids)
+	}
 	return GetBasicInfoByIds(ids)
 }
 
 // GetMultiplePlay 通过影片名的ID值匹配播放源, 不区分站点
 func GetMultiplePlay(mIds []string, dbId int64) []SlaveMovieInfo {
-	// 初始化返回值
 	var l []SlaveMovieInfo
-	// 首先从redis进行匹配
 	for _, c := range GetCollectSourceListByGrade(SlaveCollect) {
 		if !c.State {
 			continue
 		}
 		var s SlaveMovieInfo
-		// 优先使用dbID为key去redis中获取
-		if s = GetSlaveDetailInCache(c.Id, fmt.Sprintf("%d", dbId)); s.Mid != "" {
-			l = append(l, s)
-			continue
-		}
-		// 如果匹配失败则使用name生成的mIds获取数据
-		for _, mid := range mIds {
-			// 初始化临时变量 SlaveMovieInfo
-			if s = GetSlaveDetailInCache(c.Id, mid); s.Mid != "" {
-				l = append(l, s)
-				break
-			}
-			//v, err := db.Rdb.HGet(db.Cxt, fmt.Sprintf(config.MultipleSiteDetailKey, c.Id), mid).Result()
-			//if err != nil {
-			//	// 如果没有获取到对应值, 则直接continue
-			//	continue
-			//}
-			//// 如果获取到数据则直接退出本次循环
-			//_ = json.Unmarshal([]byte(v), &s)
-			//l = append(l, s)
-			//break
-		}
-
-		// Redis中没有匹配到对应数据, 则去slave_info表中获取数据
-		//如果 dbID 不为0 则优先使用sid 和 dbId 去mysql中锁定对应数据
-		if s.Mid == "" {
-			//if err := db.Mdb.Select("sid, play_list").Where("sid = ? AND db_id = ?", c.Id, dbId).Last(&s).Error; err != nil {
-			//	log.Println("GetMultiplePlay Failed: ", err)
-			//} else {
-			//	continue
-			//}
-			if err := db.Mdb.Select("sid, play_list").Where("sid = ? AND db_id = ?", c.Id, dbId).Last(&s).Error; err == nil {
+		// 优先使用 dbId 匹配
+		if dbId > 0 {
+			if err := db.Mdb.Select("id, sid, mid, play_list").Where("sid = ? AND db_id = ?", c.Id, dbId).
+				Limit(1).Find(&s).Error; err == nil && s.Id > 0 {
 				l = append(l, s)
 				continue
 			}
 		}
-		// 如果db_id依旧获取失败, 则使用mIds进行最后的获取
-		if s.Mid == "" {
-			//if err := db.Mdb.Raw("(SELECT sid, play_list FROM `slave_infos` WHERE sid = ? AND mid IN (?)) UNION ALL (SELECT sid, play_list FROM `slave_infos` WHERE sid = ? AND db_id = ? ORDER BY `slave_infos`.`id` LIMIT 1) LIMIT 1", c.Id, mIds, c.Id, dbId).First(&s).Error; err != nil {
-			if err := db.Mdb.Select("sid, play_list").Where("sid = ? AND mid IN (?)", c.Id, mIds).Last(&s).Error; err != nil {
-				//log.Println("GetMultiplePlay Failed: ", err)
-				continue
+		// 再使用名称生成的 mid 匹配
+		if len(mIds) > 0 {
+			if err := db.Mdb.Select("id, sid, mid, play_list").Where("sid = ? AND mid IN ?", c.Id, mIds).
+				Limit(1).Find(&s).Error; err == nil && s.Id > 0 {
+				l = append(l, s)
 			}
-			l = append(l, s)
 		}
 	}
-	// 通过siteId, mIds, dbIds 检索满足条件的数据
-	//if err := db.Mdb.Model(&SlaveMovieInfo{}).Select("sid, play_list").Where("mid IN (?) OR db_id = ?", mIds, dbId).Find(&l).Error; err != nil {
-	//	log.Println("GetMultiplePlay Failed: ", err)
-	//	return nil
-	//}
-
 	return l
 }
 
@@ -866,9 +599,10 @@ func ConvertSearchInfo(m MovieDetail) SearchInfo {
 
 // ConvertBasicInfo 将Detail信息转化为basic信息
 func ConvertBasicInfo(m MovieDetail) MovieBasicInfo {
+	score, _ := strconv.ParseFloat(m.DbScore, 64)
 	return MovieBasicInfo{Id: m.Mid, Cid: m.Cid, Pid: m.Pid, Name: m.Name, SubTitle: m.SubTitle,
 		CName: m.CName, State: m.State, Picture: m.Picture, Actor: m.Actor, Director: m.Director, Blurb: m.Content,
-		Remarks: m.Remarks, Area: m.Area, Year: m.Year}
+		Remarks: m.Remarks, Area: m.Area, Year: m.Year, Score: score, Hits: m.Hits}
 }
 
 /*
@@ -909,7 +643,7 @@ func GenerateHashKey[K string | ~int | int64](key K) string {
 		"_", "", "＿", "",
 		".", "", "．", "", "。", "",
 		",", "", "，", "",
-		":", "", ":", "", ":", "",
+		":", "", "：", "",
 		";", "", "；", "",
 		"'", "", "’", "", "\"", "", "“", "", "”", "",
 		"`", "", "｀", "",

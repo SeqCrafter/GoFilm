@@ -70,7 +70,7 @@ func FilmPlayInfo(c *gin.Context) {
 	// 获取当前影片播放信息
 	var currentPlay system.PlayItem
 	for _, v := range detail.List {
-		if v.Id == playFrom {
+		if v.Id == playFrom && episode >= 0 && episode < len(v.LinkList) {
 			currentPlay = v.LinkList[episode]
 		}
 	}
@@ -122,12 +122,16 @@ func FilmTagSearch(c *gin.Context) {
 	// 设置分页信息
 	currentStr := c.DefaultQuery("current", "1")
 	current, _ := strconv.Atoi(currentStr)
-	page := system.Page{PageSize: 49, Current: current}
-	logic.IL.GetFilmsByTags(params, &page)
+	page := system.Page{PageSize: 30, Current: current}
 	// 获取当前分类Title
+	title := logic.IL.GetPidCategory(params.Pid)
+	if title == nil {
+		system.Failed("分类信息不存在, 请先完成分类采集", c)
+		return
+	}
 	// 返回对应信息
 	system.Success(gin.H{
-		"title":  logic.IL.GetPidCategory(params.Pid).Category,
+		"title":  title.Category,
 		"list":   logic.IL.GetFilmsByTags(params, &page),
 		"search": logic.IL.SearchTags(params.Pid),
 		"params": map[string]string{
@@ -167,4 +171,58 @@ func IndexCacheDel(c *gin.Context) {
 	// 删除首页缓存
 	logic.IL.ClearIndexCache()
 	system.SuccessOnlyMsg("首页缓存数据已清除!!!", c)
+}
+
+// RankList 热度榜单分页数据
+func RankList(c *gin.Context) {
+	period := strings.ToLower(c.DefaultQuery("period", "week"))
+	if period != "week" && period != "month" {
+		period = "week"
+	}
+	current, _ := strconv.Atoi(c.DefaultQuery("current", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "30"))
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 30
+	}
+	if current <= 0 {
+		current = 1
+	}
+	page := system.Page{PageSize: pageSize, Current: current}
+	system.Success(logic.IL.RankList(period, &page), "榜单数据获取成功", c)
+}
+
+// RankTop 首页热度榜单Top
+func RankTop(c *gin.Context) {
+	period := strings.ToLower(c.DefaultQuery("period", "week"))
+	if period != "week" && period != "month" {
+		period = "week"
+	}
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+	list := system.GetRankTop(period, limit)
+	ids := make([]int64, 0, len(list))
+	for _, s := range list {
+		ids = append(ids, s.Mid)
+	}
+	system.Success(gin.H{"rank": list, "list": system.GetBasicInfoByIds(ids), "period": period},
+		"榜单数据获取成功", c)
+}
+
+// TopicList 专题合集列表
+func TopicList(c *gin.Context) {
+	system.Success(system.GetTopics(), "专题列表获取成功", c)
+}
+
+// TopicDetail 专题合集详情
+func TopicDetail(c *gin.Context) {
+	id, err := strconv.Atoi(c.Query("id"))
+	if err != nil {
+		system.Failed("参数异常,专题ID格式错误", c)
+		return
+	}
+	topic := system.GetTopicById(uint(id))
+	if topic == nil {
+		system.Failed("专题不存在", c)
+		return
+	}
+	system.Success(topic, "专题详情获取成功", c)
 }

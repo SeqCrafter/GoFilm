@@ -1,7 +1,6 @@
 package system
 
 import (
-	"fmt"
 	"log"
 	"server/config"
 	"server/plugin/db"
@@ -50,7 +49,7 @@ func SaveFailureRecord(fl FailureRecord) {
 		}
 		return nil
 	})
-	// 如果事务提交失败, 则输出相应信息, (存一份数据到Redis??)
+	// 如果事务提交失败, 则输出相应信息
 	if err != nil {
 		log.Println("Save failure record affairs failed:", err)
 	}
@@ -61,19 +60,13 @@ func FailureRecordList(vo RecordRequestVo) []FailureRecord {
 	// 通过RecordRequestVo,生成查询条件
 	qw := db.Mdb.Model(&FailureRecord{})
 	if vo.OriginId != "" {
-		qw.Where("origin_id = ?", vo.OriginId)
+		qw = qw.Where("origin_id = ?", vo.OriginId)
 	}
 	if !vo.BeginTime.IsZero() && !vo.EndTime.IsZero() {
-		qw.Where("created_at BETWEEN ? AND ? ", vo.BeginTime, vo.EndTime)
+		qw = qw.Where("created_at BETWEEN ? AND ?", vo.BeginTime, vo.EndTime)
 	}
-	//if vo.CollectType >= 0 {
-	//	qw.Where("collect_type = ?", vo.CollectType)
-	//}
-	//if vo.Hour != 0 {
-	//	qw.Where("hour = ?", vo.Hour)
-	//}
 	if vo.Status >= 0 {
-		qw.Where("status = ?", vo.Status)
+		qw = qw.Where("status = ?", vo.Status)
 	}
 
 	// 获取分页数据
@@ -140,11 +133,10 @@ func DelDoneRecord() {
 	}
 }
 
-// TruncateRecordTable  截断 record table
+// TruncateRecordTable  清空 record table
 func TruncateRecordTable() {
 	var s FailureRecord
-	err := db.Mdb.Exec(fmt.Sprintf("TRUNCATE Table %s", s.TableName())).Error
-	if err != nil {
-		log.Println("TRUNCATE TABLE Error: ", err)
+	if err := db.TruncateTable(s.TableName()); err != nil {
+		log.Println("Truncate Record Table Error: ", err)
 	}
 }

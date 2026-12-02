@@ -1,0 +1,52 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server-sqlite",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "mkdir -p /tmp/gofilm-dev/upload && cd server && DB_DRIVER=sqlite DB_DSN=/tmp/gofilm-dev/gofilm.db UPLOAD_DIR=/tmp/gofilm-dev/upload PORT=3601 go run ."
+      ],
+      "port": 3601
+    },
+    {
+      "name": "client",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "client",
+        "run",
+        "dev"
+      ],
+      "port": 3600
+    },
+    {
+      "name": "server-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "mkdir -p /tmp/gofilm-verify/upload && sqlite3 /tmp/gofilm-dev/gofilm.db \".backup /tmp/gofilm-verify/gofilm.db\" 2>/dev/null || true; cd server && DB_DRIVER=sqlite DB_DSN=/tmp/gofilm-verify/gofilm.db UPLOAD_DIR=/tmp/gofilm-verify/upload PORT=3611 go run ."
+      ],
+      "port": 3611
+    },
+    {
+      "name": "client-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd client && API_TARGET=http://127.0.0.1:3611 PORT=3610 npx vite --bypass-lock"
+      ],
+      "port": 3610
+    },
+    {
+      "name": "server-feature-verify",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd server && DB_DRIVER=sqlite DB_DSN='/private/tmp/claude-501/-Users-panxiaoguang-Documents-GitHub-GoFilm/c7fbb358-5c47-4d8a-bd20-05a49b803f57/scratchpad/feature-verify/gofilm.db' UPLOAD_DIR='/private/tmp/claude-501/-Users-panxiaoguang-Documents-GitHub-GoFilm/c7fbb358-5c47-4d8a-bd20-05a49b803f57/scratchpad/feature-verify/upload' PORT=3611 go run ."
+      ],
+      "port": 3611
+    }
+  ]
+}

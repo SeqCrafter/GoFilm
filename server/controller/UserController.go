@@ -21,13 +21,53 @@ func Login(c *gin.Context) {
 		system.Failed("用户名和密码信息不能为空", c)
 		return
 	}
-	token, err := logic.UL.UserLogin(u.UserName, u.Password)
+	token, info, err := logic.UL.UserLogin(u.UserName, u.Password, true)
 	if err != nil {
 		system.Failed(err.Error(), c)
 		return
 	}
 	c.Header("new-token", token)
-	system.SuccessOnlyMsg("登录成功!!!", c)
+	system.Success(info, "登录成功!!!", c)
+}
+
+// MemberLogin 前台用户登录(管理员账户同样可以登录前台)
+func MemberLogin(c *gin.Context) {
+	var u system.User
+	if err := c.ShouldBindJSON(&u); err != nil {
+		system.Failed("登录信息异常!!!", c)
+		return
+	}
+	if len(u.UserName) <= 0 || len(u.Password) <= 0 {
+		system.Failed("账号和密码不能为空", c)
+		return
+	}
+	token, info, err := logic.UL.UserLogin(u.UserName, u.Password, false)
+	if err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	c.Header("new-token", token)
+	system.Success(info, "登录成功", c)
+}
+
+// MemberRegister 前台用户注册
+func MemberRegister(c *gin.Context) {
+	var params struct {
+		UserName string `json:"userName"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&params); err != nil {
+		system.Failed("注册信息异常", c)
+		return
+	}
+	token, info, err := logic.UL.Register(params.UserName, params.Email, params.Password)
+	if err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	c.Header("new-token", token)
+	system.Success(info, "注册成功", c)
 }
 
 // Logout 退出登录
@@ -38,7 +78,7 @@ func Logout(c *gin.Context) {
 		system.Failed("请求失败,登录信息获取异常!!!", c)
 		return
 	}
-	// 清除redis中存储的对应token
+	// 删除 user_tokens 表中对应的 token
 	uc, ok := v.(*system.UserClaims)
 	if !ok {
 		system.Failed("注销失败, 身份信息格式化异常!!!", c)

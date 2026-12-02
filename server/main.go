@@ -2,25 +2,17 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"server/config"
 	"server/model/system"
 	"server/plugin/SystemInit"
 	"server/plugin/db"
 	"server/router"
-	"time"
 )
 
 func init() {
-	// 执行初始化前等待20s , 让mysql服务完成初始化指令
-	time.Sleep(time.Second * 20)
-	//初始化redis客户端
-	err := db.InitRedisConn()
-	if err != nil {
-		panic(err)
-	}
-	// 初始化mysql
-	err = db.InitMysql()
-	if err != nil {
+	// 初始化数据库连接, sqlite 与 postgres 由 DB_DRIVER 决定
+	if err := db.Init(); err != nil {
 		panic(err)
 	}
 }
@@ -34,19 +26,21 @@ func start() {
 	DefaultDataInit()
 	// 开启路由监听
 	r := router.SetupRouter()
+	log.Printf("GoFilm(%s) listening on :%s", db.Driver, config.ListenerPort)
 	_ = r.Run(fmt.Sprintf(":%s", config.ListenerPort))
 }
 
 func DefaultDataInit() {
-	// 如果系统中不存在用户表则进行初始化
-	if !system.ExistUserTable() {
-		// 初始化数据库相关数据
-		SystemInit.TableInIt()
-		// 初始化网站基本配置信息
+	// 数据表结构与基础数据初始化, 可重复执行
+	SystemInit.TableInIt()
+	// 网站基本配置缺失时补全
+	if len(system.GetSiteBasic().SiteName) <= 0 {
 		SystemInit.BasicConfigInit()
-		// 初始化轮播组件信息
+	}
+	// 轮播数据缺失时补全
+	if len(system.GetBanners()) <= 0 {
 		SystemInit.BannersInit()
 	}
-	// 初始化影视来源列表信息, 并回复恢复定时任务
+	// 初始化影视来源列表信息, 并恢复定时任务
 	SystemInit.SpiderInit()
 }

@@ -46,6 +46,8 @@ func (cl *CollectLogic) DelFilmSource(id string) error {
 		return errors.New("主站点无法直接删除, 请先降级为附属站点再进行删除")
 	}
 	system.DelCollectResource(id)
+	// 同时删除该站点的分类映射
+	system.DelCategoryMapping(id)
 	return nil
 }
 

@@ -1,277 +1,218 @@
 <template>
-  <div class="container">
-    <el-table
-        :data="data.taskList" style="width: 100%" border size="default"
-        :row-class-name="'cus-tr'" table-layout="auto">
-      <el-table-column prop="id" label="任务ID">
-        <template #default="scope">
-          <el-tag disable-transitions>{{ scope.row.id }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="remark" label="任务描述" />
-      <el-table-column prop="model" align="center" label="任务类型">
-        <template #default="scope">
-          <el-tag disable-transitions>{{ scope.row.model == 0 ? '自动更新':scope.row.model == 0 ?'自定义任务':'采集重试'}}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="state" align="center" label="是否启用">
-        <template #default="scope">
-          <el-switch  v-model="scope.row.state" @change="changeTaskState(scope.row.id, scope.row.state)" inline-prompt active-text="启用" inactive-text="禁用"/>
-        </template>
-      </el-table-column>
-      <el-table-column prop="preV" align="center" label="上次执行时间">
-        <template #default="scope">
-          <el-tag type="success" disable-transitions>{{ scope.row.preV }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="next" align="center" label="下次执行时间">
-        <template #default="scope">
-          <el-tag type="warning" disable-transitions>{{ scope.row.next }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" align="center">
-        <template #default="scope">
-          <el-button type="primary" :icon="Edit" plain circle @click="openEditDialog(scope.row.id)" />
-          <el-button type="danger" :icon="Delete" plain circle @click="delTask(scope.row.id)" />
-        </template>
-      </el-table-column>
-    </el-table>
-    <div class="cus_util">
-      <el-button color="#9b49e7" :icon="Clock" @click="openAddDialog">创建定时任务</el-button>
-      <!--<el-button color="#d942bf" :icon="Promotion">一键采集</el-button>-->
-      <!--<el-button type="danger" :icon="BellFilled">ReZero</el-button>-->
-    </div>
-    <!--定时任务添加弹窗-->
-    <el-dialog v-model="dialogV.addV" title="创建定时任务">
-      <el-form :model="form.add">
-        <el-form-item label="任务周期">
-          <el-input v-model="form.add.spec" placeholder="定时任务Cron表达式 (例: [0 */20 * * * ?] 每20分钟执行一次)"/>
-        </el-form-item>
-        <el-form-item label="任务描述">
-          <el-input v-model="form.add.remark" placeholder="定时任务描述信息"/>
-        </el-form-item>
-        <el-form-item label="任务类型">
-          <el-radio-group  fill="#9b49e7" v-model="form.add.model">
-            <el-tooltip class="box-item" effect="dark" content="执行所有已启用站点的采集任务" placement="top">
-              <el-radio :label="0">自动更新</el-radio>
-            </el-tooltip>
-            <el-tooltip class="box-item" effect="dark" content="只执行指定站点的采集任务" placement="top">
-              <el-radio :label="1">自定义更新</el-radio>
-            </el-tooltip>
-             <el-tooltip class="box-item" effect="dark" content="失败采集重试处理" placement="top">
-              <el-radio :label="2">采集重试</el-radio>
-            </el-tooltip>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="form.add.model == 1"  label="资源绑定">
-          <el-select v-model="form.add.ids" multiple collapse-tags collapse-tags-tooltip placeholder="Select" style="width: 240px">
-            <el-option v-for="item in form.options" :key="item.id" :label="item.name" :value="item.id"/>
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="form.add.model != 2" label="采集时长">
-          <el-tooltip class="box-item" effect="dark" content="采集最近x小时更新的影片,负数则默认采集所有资源" placement="top">
-            <el-input-number v-model="form.add.time" :step="1" step-strictly />
-          </el-tooltip>
-        </el-form-item>
-        <el-form-item label="任务状态">
-          <el-switch v-model="form.add.state" inline-prompt active-text="开启" inactive-text="禁用"/>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-      <span class="dialog-footer">
-        <el-button color="#9b49e7" @click="addTask" >添加</el-button>
-        <el-button @click="cancelDialog">取消</el-button>
-      </span>
+  <div class="page">
+    <UiPageHead eyebrow="Schedule" title="定时任务" desc="按 Cron 表达式周期执行采集或失败重试">
+      <UiButton variant="primary" icon="clock" @click="openAdd">创建定时任务</UiButton>
+    </UiPageHead>
+
+    <UiTable :columns="columns" :data="taskList" row-key="id" :loading="loading" empty-text="暂无定时任务">
+      <template #cell-id="{ row }">
+        <span class="admin-mono subtle">{{ row.id }}</span>
       </template>
-    </el-dialog>
-    <!--定时任务更新弹窗-->
-    <el-dialog v-model="dialogV.editV" title="创建定时任务">
-      <el-form :model="form.edit">
-        <el-form-item label="任务标识">
-          <el-tag type="success" disable-transitions>{{ form.edit.id }}</el-tag>
-        </el-form-item>
-        <el-form-item label="任务描述">
-          <el-input v-model="form.edit.remark" placeholder="定时任务描述信息"/>
-        </el-form-item>
-        <el-form-item label="任务周期">
-          <el-tag  disable-transitions>{{ form.edit.spec }}</el-tag>
-        </el-form-item>
-        <el-form-item label="任务类型">
-          <el-tag  disable-transitions>{{ form.edit.model == 0?'自动更新':form.edit.model == 1?'自定义更新':'采集重试' }}</el-tag>
-        </el-form-item>
-        <el-form-item v-if="form.edit.model == 1"  label="资源绑定">
-          <el-select v-model="form.edit.ids" multiple collapse-tags collapse-tags-tooltip placeholder="Select" style="width: 240px">
-            <el-option v-for="item in form.options" :key="item.id" :label="item.name" :value="item.id"/>
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="form.edit.model != 2" label="采集时长">
-          <el-tooltip class="box-item" effect="dark" content="采集最近x小时更新的影片,负数则默认采集所有资源" placement="top">
-            <el-input-number v-model="form.edit.time" :step="1" step-strictly />
-          </el-tooltip>
-        </el-form-item>
-        <el-form-item label="任务状态">
-          <el-switch v-model="form.edit.state" inline-prompt active-text="开启" inactive-text="禁用"/>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-      <span class="dialog-footer">
-        <el-button color="#9b49e7" @click="updateTask" >更新</el-button>
-        <el-button @click="cancelDialog">取消</el-button>
-      </span>
+      <template #cell-spec="{ row }">
+        <code class="admin-mono nowrap">{{ row.spec }}</code>
       </template>
-    </el-dialog>
+      <template #cell-model="{ row }">
+        <UiTag type="accent">{{ modelText(row.model) }}</UiTag>
+      </template>
+      <template #cell-state="{ row }">
+        <UiSwitch v-model="row.state" @change="changeTaskState(row)"/>
+      </template>
+      <template #cell-preV="{ row }">
+        <span class="admin-mono">{{ timeText(row.preV) }}</span>
+      </template>
+      <template #cell-next="{ row }">
+        <span class="admin-mono">{{ timeText(row.next) }}</span>
+      </template>
+      <template #cell-actions="{ row }">
+        <span class="admin-actions">
+          <UiButton circle size="sm" icon="edit" title="编辑" @click="openEdit(row.id)"/>
+          <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delTask(row)"/>
+        </span>
+      </template>
+    </UiTable>
+
+    <!-- 创建任务 -->
+    <UiDialog v-model="addOpen" title="创建定时任务" width="600px">
+      <UiField label="任务周期" hint="Cron 表达式(含秒), 例: 0 */20 * * * ? 表示每 20 分钟执行一次">
+        <UiInput v-model="addForm.spec" placeholder="0 */20 * * * ?"/>
+      </UiField>
+      <UiField label="任务描述">
+        <UiInput v-model="addForm.remark" placeholder="定时任务描述信息"/>
+      </UiField>
+      <UiField label="任务类型" :hint="modelOptions.find((m) => m.value === addForm.model)?.hint">
+        <UiRadioGroup v-model="addForm.model" :options="modelOptions"/>
+      </UiField>
+      <UiField v-if="addForm.model == 1" label="资源绑定">
+        <UiSelect v-model="addForm.ids" :options="options" label-key="name" value-key="id" multiple :max-tags="3"
+                  placeholder="选择要采集的站点"/>
+      </UiField>
+      <UiField v-if="addForm.model != 2" label="采集时长" hint="采集最近 x 小时更新的影片, 负数表示采集全部">
+        <UiNumber v-model="addForm.time" :step="1" unit="小时"/>
+      </UiField>
+      <UiField label="任务状态">
+        <UiSwitch v-model="addForm.state" active-text="开启" inactive-text="禁用"/>
+      </UiField>
+      <template #footer>
+        <UiButton @click="addOpen = false">取消</UiButton>
+        <UiButton variant="primary" @click="addTask">添加</UiButton>
+      </template>
+    </UiDialog>
+
+    <!-- 修改任务: 周期和类型创建后不可修改 -->
+    <UiDialog v-model="editOpen" title="修改定时任务" width="600px">
+      <UiField label="任务标识">
+        <span class="admin-mono field-text">{{ editForm.id }}</span>
+      </UiField>
+      <UiField label="任务周期">
+        <code class="admin-mono field-text">{{ editForm.spec }}</code>
+      </UiField>
+      <UiField label="任务类型">
+        <UiTag type="accent">{{ modelText(editForm.model) }}</UiTag>
+      </UiField>
+      <UiField label="任务描述">
+        <UiInput v-model="editForm.remark" placeholder="定时任务描述信息"/>
+      </UiField>
+      <UiField v-if="editForm.model == 1" label="资源绑定">
+        <UiSelect v-model="editForm.ids" :options="options" label-key="name" value-key="id" multiple :max-tags="3"
+                  placeholder="选择要采集的站点"/>
+      </UiField>
+      <UiField v-if="editForm.model != 2" label="采集时长" hint="采集最近 x 小时更新的影片, 负数表示采集全部">
+        <UiNumber v-model="editForm.time" :step="1" unit="小时"/>
+      </UiField>
+      <UiField label="任务状态">
+        <UiSwitch v-model="editForm.state" active-text="开启" inactive-text="禁用"/>
+      </UiField>
+      <template #footer>
+        <UiButton @click="editOpen = false">取消</UiButton>
+        <UiButton variant="primary" @click="updateTask">保存</UiButton>
+      </template>
+    </UiDialog>
   </div>
 </template>
 
-
 <script setup lang="ts">
-import {Clock, Delete, Edit} from "@element-plus/icons-vue";
-import {onMounted, reactive} from "vue";
-import {ApiGet, ApiPost} from "../../../utils/request";
-import {ElMessage} from "element-plus";
+import { onMounted, ref } from 'vue'
+import { ApiGet, ApiPost } from '@/utils/request'
+import { toast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
+import {
+  UiButton, UiDialog, UiField, UiInput, UiNumber, UiPageHead, UiRadioGroup, UiSelect, UiSwitch, UiTable, UiTag,
+} from '@/components/ui'
+import type { UiColumn } from '@/components/ui'
 
-const data = reactive({
-  taskList: []
-})
+const columns: UiColumn[] = [
+  { key: 'id', label: '任务 ID' },
+  { key: 'remark', label: '任务描述', minWidth: '160px' },
+  { key: 'spec', label: '周期' },
+  { key: 'model', label: '任务类型', align: 'center' },
+  { key: 'state', label: '启用', align: 'center' },
+  { key: 'preV', label: '上次执行', align: 'center' },
+  { key: 'next', label: '下次执行', align: 'center' },
+  { key: 'actions', label: '操作', align: 'center' },
+]
 
-const dialogV = reactive({
-  addV: false,
-  editV: false,
-})
+const modelOptions = [
+  { label: '自动更新', value: 0, hint: '执行所有已启用站点的采集任务' },
+  { label: '自定义更新', value: 1, hint: '只执行指定站点的采集任务' },
+  { label: '采集重试', value: 2, hint: '对失败的采集记录进行重试' },
+]
+// 后端对未执行过的任务返回 Go 的零值时间 0001-01-01, 显示为「尚未执行」
+const timeText = (t?: string) => (!t || t.startsWith('0001-') ? '尚未执行' : t)
+const modelText = (m: number) => modelOptions.find((o) => o.value === m)?.label ?? '未知'
 
-const form = reactive({
-  add: { spec:'', remark: '', model: 1,ids:[], time:0, state: false},
-  options: [],
-  edit: { id: '', cid: '', spec:'', remark: '', model: 1, ids:[], time:0, state: false},
-})
+const loading = ref(false)
+const taskList = ref<any[]>([])
+const options = ref<any[]>([])
 
-const addTask = ()=>{
-  ApiPost(`/manage/cron/add`, form.add).then((resp:any)=>{
+const blankAdd = () => ({ spec: '', remark: '', model: 1, ids: [] as string[], time: 0, state: false })
+const blankEdit = () => ({ id: '', cid: '', spec: '', remark: '', model: 1, ids: [] as string[], time: 0, state: false })
+const addOpen = ref(false)
+const editOpen = ref(false)
+const addForm = ref(blankAdd())
+const editForm = ref<any>(blankEdit())
+
+const getTaskList = () => {
+  loading.value = true
+  ApiGet('/manage/cron/list').then((resp: any) => {
     if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      cancelDialog()
-      getTaskList()
+      taskList.value = resp.data || []
     } else {
-      ElMessage.error({message: resp.msg})
+      taskList.value = []
+      toast.warning(resp.msg)
     }
+  }).finally(() => (loading.value = false))
+}
+
+const getOptions = () => {
+  ApiGet('/manage/collect/options').then((resp: any) => {
+    if (resp.code === 0) options.value = resp.data || []
+    else toast.error(resp.msg)
   })
 }
 
-const updateTask = ()=>{
-  ApiPost(`/manage/cron/update`, {id: form.edit.id, ids: form.edit.ids, time: form.edit.time, state: form.edit.state, remark: form.edit.remark}).then((resp:any)=>{
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      cancelDialog()
-      getTaskList()
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-
-// 关闭弹窗还原表单属性
-const cancelDialog = ()=>{
-  // 关闭对话框
-  dialogV.addV = false
-  dialogV.editV = false
-  // 还原表单状态
-  form.add = { spec:'', remark: '', model: 1,ids:[], time:0, state: false}
-  form.edit = { id: '', cid: '', spec:'', remark: '', model: 1, ids:[], time:0, state: false}
-}
-
-const openAddDialog = ()=>{
-  dialogV.addV = true
+const openAdd = () => {
+  addForm.value = blankAdd()
+  addOpen.value = true
   getOptions()
 }
 
-// 删除定时任务
-const delTask = (id:string)=>{
-  ApiGet(`/manage/cron/del`, {id:id}).then((resp:any)=>{
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
+const addTask = () => {
+  if (!addForm.value.spec.trim()) return toast.error('任务周期不能为空')
+  ApiPost('/manage/cron/add', addForm.value).then((resp: any) => {
+    if (toast.result(resp)) {
+      addOpen.value = false
       getTaskList()
-    } else {
-      ElMessage.error({message: resp.msg})
     }
   })
 }
 
-const changeTaskState = (id:string,state:boolean)=>{
-  ApiPost(`/manage/cron/change`, {id:id,state:state}).then((resp:any)=>{
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      getTaskList()
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-
-const openEditDialog = (id:string)=>{
-  dialogV.editV = true
+const openEdit = (id: string) => {
   getOptions()
-  ApiGet(`/manage/cron/find`,{id:id}).then((resp: any) => {
+  ApiGet('/manage/cron/find', { id }).then((resp: any) => {
     if (resp.code === 0) {
-      form.edit = resp.data
+      editForm.value = { ...blankEdit(), ...resp.data, ids: resp.data?.ids || [] }
+      editOpen.value = true
     } else {
-      ElMessage.error({message: resp.msg})
+      toast.error(resp.msg)
     }
   })
 }
 
-const getOptions = ()=>{
-  ApiGet(`/manage/collect/options`).then((resp: any) => {
-    if (resp.code === 0) {
-      form.options = resp.data
-    } else {
-      ElMessage.error({message: resp.msg})
+const updateTask = () => {
+  const { id, ids, time, state, remark } = editForm.value
+  ApiPost('/manage/cron/update', { id, ids, time, state, remark }).then((resp: any) => {
+    if (toast.result(resp)) {
+      editOpen.value = false
+      getTaskList()
     }
   })
 }
-const getTaskList = ()=>{
-    ApiGet(`/manage/cron/list`).then((resp: any) => {
-      if (resp.code === 0) {
-        data.taskList = resp.data
-      } else {
-        data.taskList = []
-        ElMessage.warning({message: resp.msg})
-      }
-    })
-}
-onMounted(()=>{
-  getTaskList()
-})
 
+const delTask = async (row: any) => {
+  if (!(await confirm({ title: '删除定时任务', message: `确认删除任务「${row.remark || row.id}」?`, danger: true, confirmText: '删除' }))) return
+  ApiGet('/manage/cron/del', { id: row.id }).then((resp: any) => {
+    if (toast.result(resp)) getTaskList()
+  })
+}
+
+const changeTaskState = (row: any) => {
+  ApiPost('/manage/cron/change', { id: row.id, state: row.state }).then((resp: any) => {
+    toast.result(resp)
+    getTaskList()
+  })
+}
+
+onMounted(getTaskList)
 </script>
 
-
 <style scoped>
-.cus_util {
-  display: flex;
-  padding: 10px 8px;
-  border-left: 2px solid #9b49e733;
-  border-right: 2px solid #9b49e733;
-  border-bottom: 2px solid #9b49e733;
-  background: #ffffff;
-  justify-content: end;
+.nowrap {
+  white-space: nowrap;
 }
 
-:deep(.el-input-number){
-  --el-fill-color-light: #e163ff8f;
-  border-radius: var(--el-border-radius-base);
-  padding: 0 0 !important;
-}
-:deep(.el-input-number__decrease){
-  left: 0;
-  top: 0;
-  bottom: 0;
-}
-:deep(.el-input-number__increase){
-  right: 0;
-  top: 0;
-  bottom: 0;
-}
-:deep(.el-tag--info){
-  --el-fill-color: #67d9e863;
+.field-text {
+  display: inline-block;
+  padding-top: .5rem;
+  color: var(--fg);
 }
 </style>

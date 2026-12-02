@@ -1,0 +1,41 @@
+services:
+  app:
+    build: .
+    container_name: gofilm-app
+    restart: unless-stopped
+    ports:
+      - "3601:3601"
+    environment:
+      # 部署环境使用 postgres, 本地测试可改为 sqlite
+      DB_DRIVER: postgres
+      DB_DSN: postgres://gofilm:gofilm@postgres:5432/gofilm?sslmode=disable&TimeZone=Asia/Shanghai
+      PORT: "3601"
+      TZ: Asia/Shanghai
+      # 关闭 gin 调试输出
+      GIN_MODE: release
+    volumes:
+      - upload:/app/static/upload
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: gofilm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gofilm
+      POSTGRES_PASSWORD: gofilm
+      POSTGRES_DB: gofilm
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gofilm -d gofilm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  upload:

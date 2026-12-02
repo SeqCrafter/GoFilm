@@ -1,0 +1,420 @@
+/* ---------------------------------------------------------------
+   自建 UI 组件的全局样式
+   - .ui-btn 同时被 UiButton 组件和 confirm() 弹窗使用
+   - toast / confirm / viewer 由 JS 直接挂到 body, 不能用 scoped 样式
+   --------------------------------------------------------------- */
+
+/* 按钮 */
+.ui-btn {
+    --btn-h: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    height: var(--btn-h);
+    padding: 0 1rem;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    border-radius: var(--r-full);
+    border: 1px solid var(--line-strong);
+    background: var(--bg-elevated);
+    color: var(--fg);
+    transition: background-color .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), transform .18s var(--ease);
+}
+
+.ui-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.ui-btn:active:not(:disabled) {
+    transform: scale(.97);
+}
+
+.ui-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.ui-btn--sm {
+    --btn-h: 30px;
+    padding: 0 .75rem;
+    font-size: 12.5px;
+}
+
+.ui-btn--circle {
+    width: var(--btn-h);
+    padding: 0;
+}
+
+.ui-btn--primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+}
+
+.ui-btn--primary:hover:not(:disabled) {
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
+    color: var(--accent-ink);
+}
+
+.ui-btn--danger {
+    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    color: var(--danger);
+}
+
+.ui-btn--danger:hover:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: #fff;
+}
+
+.ui-btn--success {
+    border-color: color-mix(in srgb, var(--success) 40%, transparent);
+    color: var(--success);
+}
+
+.ui-btn--success:hover:not(:disabled) {
+    border-color: var(--success);
+    background: var(--success);
+    color: #fff;
+}
+
+.ui-btn--text {
+    border-color: transparent;
+    background: transparent;
+    color: var(--fg-subtle);
+}
+
+.ui-btn--text:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-2);
+}
+
+.ui-btn__spin {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: ui-spin .7s linear infinite;
+}
+
+@keyframes ui-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 消息提示 */
+.ui-toast-host {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.ui-toast {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    max-width: min(520px, calc(100vw - 32px));
+    padding: .6rem 1rem .6rem .7rem;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--fg);
+    border-radius: var(--r-full);
+    border: 1px solid var(--line);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity .24s var(--ease), transform .24s var(--ease);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.ui-toast.is-in {
+    opacity: 1;
+    transform: none;
+}
+
+.ui-toast__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    color: #fff;
+}
+
+.ui-toast--success .ui-toast__icon {
+    background: var(--success);
+}
+
+.ui-toast--error .ui-toast__icon {
+    background: var(--danger);
+}
+
+.ui-toast--warning .ui-toast__icon {
+    background: var(--warning);
+}
+
+.ui-toast--info .ui-toast__icon {
+    background: var(--accent);
+}
+
+/* 确认弹窗 */
+.ui-confirm {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgb(28 24 20 / .42);
+    opacity: 0;
+    transition: opacity .2s var(--ease);
+}
+
+.ui-confirm.is-in {
+    opacity: 1;
+}
+
+.ui-confirm__box {
+    width: min(400px, 100%);
+    padding: 1.4rem 1.5rem 1.2rem;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-lg);
+    transform: translateY(8px) scale(.98);
+    transition: transform .2s var(--ease);
+}
+
+.ui-confirm.is-in .ui-confirm__box {
+    transform: none;
+}
+
+.ui-confirm__title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.ui-confirm__msg {
+    margin-top: .55rem;
+    font-size: 14px;
+    color: var(--fg-muted);
+    white-space: pre-line;
+}
+
+.ui-confirm__foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: 1.3rem;
+}
+
+/* 图片预览 */
+.ui-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(9 8 7 / .86);
+    opacity: 0;
+    transition: opacity .2s var(--ease);
+}
+
+.ui-viewer.is-in {
+    opacity: 1;
+}
+
+.ui-viewer__img {
+    max-width: calc(100vw - 140px);
+    max-height: calc(100vh - 100px);
+    object-fit: contain;
+    border-radius: var(--r-sm);
+    box-shadow: 0 20px 60px rgb(0 0 0 / .5);
+}
+
+.ui-viewer__count {
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    color: rgb(255 255 255 / .75);
+}
+
+.ui-viewer__btn {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    font-size: 26px;
+    line-height: 1;
+    color: #fff;
+    border-radius: 50%;
+    background: rgb(255 255 255 / .12);
+    transition: background-color .18s var(--ease);
+}
+
+.ui-viewer__btn:hover {
+    background: rgb(255 255 255 / .24);
+}
+
+.ui-viewer__close {
+    top: 20px;
+    right: 20px;
+    font-size: 18px;
+}
+
+.ui-viewer__prev {
+    left: 20px;
+}
+
+.ui-viewer__next {
+    right: 20px;
+}
+
+@media (max-width: 640px) {
+    .ui-viewer__img {
+        max-width: calc(100vw - 24px);
+    }
+
+    .ui-viewer__prev,
+    .ui-viewer__next {
+        top: auto;
+        bottom: 12px;
+    }
+}
+
+/* 输入类控件的共同外观: UiInput / UiSelect / UiNumber / UiDateRange */
+.ui-control {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    width: 100%;
+    min-height: 36px;
+    padding: 0 .75rem;
+    font-size: 13.5px;
+    color: var(--fg);
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line-strong);
+    background: var(--bg);
+    transition: border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+
+.ui-control:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+
+.ui-control:focus-within,
+.ui-control.is-focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(var(--glow-rgb) / .16);
+}
+
+.ui-control.is-disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    background: var(--surface);
+}
+
+.ui-control__native {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    border: none;
+    outline: none;
+    background: transparent;
+}
+
+.ui-control__native::placeholder {
+    color: var(--fg-faint);
+}
+
+.ui-control__affix {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    color: var(--fg-faint);
+}
+
+.ui-control__affix--btn {
+    cursor: pointer;
+}
+
+.ui-control__affix--btn:hover {
+    color: var(--accent);
+}
+
+/* 下拉浮层 (UiSelect 传送到 body 后使用) */
+.ui-popper {
+    position: fixed;
+    z-index: 9800;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: .3rem;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-lg);
+}
+
+.ui-popper__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+    padding: .45rem .65rem;
+    font-size: 13.5px;
+    text-align: left;
+    color: var(--fg-muted);
+    border-radius: var(--r-xs);
+}
+
+.ui-popper__item:hover,
+.ui-popper__item.is-hover {
+    background: var(--surface);
+    color: var(--fg);
+}
+
+.ui-popper__item.is-selected {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.ui-popper__item:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.ui-popper__empty {
+    padding: .7rem;
+    font-size: 13px;
+    text-align: center;
+    color: var(--fg-faint);
+}

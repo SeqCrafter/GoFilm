@@ -45,8 +45,8 @@ func AddCron(id, spec string) (cron.EntryID, error) {
 				FullRecoverSpider()
 				log.Println("执行一次采集失败的记录处理任务")
 			case 3:
-				FullSyncMovieDetail()
-				log.Println("执行一次所有站点的影片信息同步任务")
+				// 采集数据已直接入库, 该任务类型仅保留兼容
+				log.Println("执行一次所有站点的影片信息同步任务(已废弃)")
 			}
 		}
 	})

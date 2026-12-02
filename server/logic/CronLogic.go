@@ -30,7 +30,7 @@ func (cl *CronLogic) AddFilmCrontab(cv system.FilmCronVo) error {
 	}
 	// 将定时任务Id记录到Task中
 	task.Cid = cid
-	// 如果没有异常则将当前定时任务信息记录到redis中
+	// 如果没有异常则将当前定时任务信息保存到 sys_config 表
 	system.SaveFilmTask(task)
 	return nil
 }

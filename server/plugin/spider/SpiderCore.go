@@ -23,35 +23,49 @@ type FilmCollect interface {
 	GetFilmDetail(r util.RequestInfo) (list []system.MovieDetail, err error)
 }
 
+// respEmptyError 响应为空时返回请求错误, 没有请求错误则说明采集站返回了空内容
+func respEmptyError(r util.RequestInfo) error {
+	if len(r.Err) > 0 {
+		return errors.New(r.Err)
+	}
+	return errors.New("采集站返回内容为空")
+}
+
 // ------------------------------------------------- JSON Collect -------------------------------------------------
 
 // JsonCollect 处理返回值为JSON格式的采集数据
 type JsonCollect struct {
 }
 
-// GetCategoryTree 获取分类树形数据
-func (jc *JsonCollect) GetCategoryTree(r util.RequestInfo) (*system.CategoryTree, error) {
+// GetClassList 获取采集站原始分类列表
+func (jc *JsonCollect) GetClassList(r util.RequestInfo) ([]collect.FilmClass, error) {
 	// 设置请求参数信息
 	r.Params.Set(`ac`, "list")
 	r.Params.Set(`pg`, "1")
 	// 执行请求, 获取一次list数据
 	util.ApiGet(&r)
-	// 解析resp数据
-	filmListPage := collect.FilmListPage{}
 	if len(r.Resp) <= 0 {
 		log.Println("filmListPage 数据获取异常 : Resp Is Empty")
-		return nil, errors.New("filmListPage 数据获取异常 : Resp Is Empty")
+		return nil, respEmptyError(r)
 	}
-	err := json.Unmarshal(r.Resp, &filmListPage)
-	// 获取分类列表信息
-	cl := filmListPage.Class
+	filmListPage := collect.FilmListPage{}
+	if err := json.Unmarshal(r.Resp, &filmListPage); err != nil {
+		return nil, errors.New("分类数据解析失败: " + err.Error())
+	}
+	if len(filmListPage.Class) == 0 {
+		return nil, errors.New("采集站没有返回分类信息")
+	}
+	return filmListPage.Class, nil
+}
+
+// GetCategoryTree 获取分类树形数据
+func (jc *JsonCollect) GetCategoryTree(r util.RequestInfo) (*system.CategoryTree, error) {
+	cl, err := jc.GetClassList(r)
+	if err != nil {
+		return nil, err
+	}
 	// 组装分类数据信息树形结构
-	tree := conver.GenCategoryTree(cl)
-
-	// 将分类列表信息存储到redis
-	_ = collect.SaveFilmClass(cl)
-
-	return tree, err
+	return conver.GenCategoryTree(cl), nil
 }
 
 // GetPageCount 获取分页总页数
@@ -64,7 +78,7 @@ func (jc *JsonCollect) GetPageCount(r util.RequestInfo) (count int, err error) {
 	util.ApiGet(&r)
 	//  判断请求结果是否为空, 如果为空直接输出错误并终止
 	if len(r.Resp) <= 0 {
-		err = errors.New("response is empty")
+		err = respEmptyError(r)
 		return
 	}
 	// 获取pageCount
@@ -93,14 +107,14 @@ func (jc *JsonCollect) GetFilmDetail(r util.RequestInfo) (list []system.MovieDet
 	//details := system.DetailListInfo{}
 	// 如果返回数据为空则直接结束本次循环
 	if len(r.Resp) <= 0 {
-		err = errors.New(r.Err)
+		err = respEmptyError(r)
 		return
 	}
 	// 序列化详情数据
 	if err = json.Unmarshal(r.Resp, &detailPage); err != nil {
 		return
 	}
-	// 将影视原始详情信息保存到redis中
+	// 原始详情数据不再单独缓存, 直接转换后返回
 	// 获取主站点uri
 	//mc := system.GetCollectSourceListByGrade(system.MasterCollect)[0]
 	//if mc.Uri == r.Uri {
@@ -139,7 +153,7 @@ func (jc *JsonCollect) FailureRecord(r util.RequestInfo) {
 
 	// 2. 采集参数, h 最新x小时影片, pg 页码
 
-	// 3. 将失败信息记录到redis ZSet集合中, score - time | member - data
+	// 3. 失败信息由 system.SaveFailureRecord 写入 failure_records 表
 
 }
 

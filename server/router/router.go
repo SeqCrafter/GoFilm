@@ -1,10 +1,14 @@
 package router
 
 import (
-	"github.com/gin-gonic/gin"
+	"net/http"
+	"os"
+	"path/filepath"
 	"server/config"
 	"server/controller"
 	"server/plugin/middleware"
+
+	"github.com/gin-gonic/gin"
 )
 
 func SetupRouter() *gin.Engine {
@@ -13,26 +17,51 @@ func SetupRouter() *gin.Engine {
 	// 开启跨域
 	r.Use(middleware.Cors())
 
-	// 静态资源配置
-	r.Static(config.FilmPictureUrlPath, config.FilmPictureUploadDir)
+	// 所有接口统一挂载在 /api 下, 避免与前端页面路由(如 /index, /rank)冲突
+	api := r.Group(`/api`)
 
-	r.GET(`/index`, controller.Index)
-	r.GET(`/cache/del`, controller.IndexCacheDel)
-	r.GET(`/config/basic`, controller.SiteBasicConfig)
-	r.GET(`/navCategory`, controller.CategoriesInfo)
-	r.GET(`/filmDetail`, controller.FilmDetail)
-	r.GET(`/filmPlayInfo`, controller.FilmPlayInfo)
-	r.GET(`/searchFilm`, controller.SearchFilm)
-	r.GET(`/filmClassify`, controller.FilmClassify)
-	r.GET(`/filmClassifySearch`, controller.FilmTagSearch)
-	//r.GET(`/filmCategory`, controller.FilmCategory) 弃用
-	r.POST(`/login`, controller.Login)
-	r.GET(`/logout`, middleware.AuthToken(), controller.Logout)
-	r.POST(`/changePassword`, middleware.AuthToken(), controller.UserPasswordChange)
+	// 静态资源配置
+	api.Static(config.FilmPictureUrlPath, config.FilmPictureUploadDir)
+
+	api.GET(`/index`, controller.Index)
+	api.GET(`/cache/del`, controller.IndexCacheDel)
+	api.GET(`/config/basic`, controller.SiteBasicConfig)
+	api.GET(`/navCategory`, controller.CategoriesInfo)
+	api.GET(`/filmDetail`, controller.FilmDetail)
+	api.GET(`/filmPlayInfo`, controller.FilmPlayInfo)
+	api.GET(`/searchFilm`, controller.SearchFilm)
+	api.GET(`/filmClassify`, controller.FilmClassify)
+	api.GET(`/filmClassifySearch`, controller.FilmTagSearch)
+	// 热度榜单与专题合集
+	api.GET(`/rank`, controller.RankList)
+	api.GET(`/rank/top`, controller.RankTop)
+	api.GET(`/topic/list`, controller.TopicList)
+	api.GET(`/topic/detail`, controller.TopicDetail)
+	// 公开评论
+	api.GET(`/comments`, controller.Comments)
+	// 后台管理员登录(仅 admin 角色)
+	api.POST(`/login`, controller.Login)
+	// 前台用户注册与登录
+	api.POST(`/user/login`, controller.MemberLogin)
+	api.POST(`/user/register`, controller.MemberRegister)
+	api.GET(`/user/info`, middleware.AuthToken(), controller.UserInfo)
+	api.GET(`/logout`, middleware.AuthToken(), controller.Logout)
+	api.POST(`/changePassword`, middleware.AuthToken(), controller.UserPasswordChange)
+	// 前台用户评论、收藏与观看历史
+	api.POST(`/user/comments`, middleware.AuthToken(), controller.UserCommentCreate)
+	api.POST(`/user/comments/delete`, middleware.AuthToken(), controller.UserCommentDelete)
+	api.GET(`/user/favorites/check`, middleware.AuthToken(), controller.UserFavoriteCheck)
+	api.POST(`/user/favorites`, middleware.AuthToken(), controller.UserFavoriteSet)
+	api.GET(`/user/favorites`, middleware.AuthToken(), controller.UserFavorites)
+	api.POST(`/user/history`, middleware.AuthToken(), controller.UserHistoryUpsert)
+	api.GET(`/user/history`, middleware.AuthToken(), controller.UserHistories)
+	api.GET(`/user/history/find`, middleware.AuthToken(), controller.UserHistoryFind)
+	api.POST(`/user/history/delete`, middleware.AuthToken(), controller.UserHistoryDelete)
+	api.POST(`/user/history/clear`, middleware.AuthToken(), controller.UserHistoryClear)
 
 	// 管理员API路由组
-	manageRoute := r.Group(`/manage`)
-	manageRoute.Use(middleware.AuthToken())
+	manageRoute := api.Group(`/manage`)
+	manageRoute.Use(middleware.AuthToken(), middleware.AdminOnly())
 	{
 		manageRoute.GET(`/index`, controller.ManageIndex)
 
@@ -54,6 +83,16 @@ func SetupRouter() *gin.Engine {
 			banner.GET(`/del`, controller.BannerDel)
 		}
 
+		// 专题合集相关
+		topic := manageRoute.Group(`/topic`)
+		{
+			topic.GET(`/list`, controller.TopicManageList)
+			topic.GET(`/find`, controller.TopicFind)
+			topic.POST(`/add`, controller.TopicAdd)
+			topic.POST(`/update`, controller.TopicUpdate)
+			topic.GET(`/del`, controller.TopicDel)
+		}
+
 		// 用户相关
 		userRoute := manageRoute.Group(`/user`)
 		{
@@ -69,9 +108,11 @@ func SetupRouter() *gin.Engine {
 			collect.POST(`/add`, controller.FilmSourceAdd)
 			collect.POST(`/update`, controller.FilmSourceUpdate)
 			collect.POST(`/change`, controller.FilmSourceChange)
-			//collect.GET(`/star`, controller.CollectFilm)
 			collect.GET(`/del`, controller.FilmSourceDel)
 			collect.GET(`/options`, controller.GetNormalFilmSource)
+			collect.GET(`/category`, controller.CategoryMapping)
+			collect.POST(`/category/save`, controller.CategoryMappingSave)
+			collect.GET(`/category/init`, controller.CategoryLocalInit)
 
 			collect.GET(`/record/list`, controller.FailureRecordList)
 			collect.GET(`/record/retry`, controller.CollectRecover)
@@ -86,7 +127,6 @@ func SetupRouter() *gin.Engine {
 		{
 			collectCron.GET(`/list`, controller.FilmCronTaskList)
 			collectCron.GET(`/find`, controller.GetFilmCronTask)
-			//collectCron.GET(`/options`, controller.GetNormalFilmSource)
 			collectCron.POST(`/add`, controller.FilmCronAdd)
 			collectCron.POST(`/update`, controller.FilmCronUpdate)
 			collectCron.POST(`/change`, controller.ChangeTaskState)
@@ -96,6 +136,8 @@ func SetupRouter() *gin.Engine {
 		spiderRoute := manageRoute.Group(`/spider`)
 		{
 			spiderRoute.POST(`/start`, controller.StarSpider)
+			spiderRoute.GET(`/progress`, controller.SpiderProgress)
+			spiderRoute.GET(`/progress/del`, controller.SpiderProgressDel)
 			spiderRoute.GET(`/zero`, controller.SpiderReset)
 			spiderRoute.GET(`/clear`, controller.ClearAllFilm)
 			spiderRoute.GET(`/update/single`, controller.SingleUpdateSpider)
@@ -125,12 +167,39 @@ func SetupRouter() *gin.Engine {
 
 	}
 
-	// 供第三方采集的API
-	//provideRoute := r.Group(`/provide`)
-	//{
-	//	provideRoute.GET(`/vod`, controller.HandleProvide)
-	//	provideRoute.GET(`/vod/xml`, middleware.AddXmlHeader(), controller.HandleProvideXml)
-	//}
+	// 托管前端构建产物(存在时), 并支持 history 路由回退
+	setupWebStatic(r)
 
 	return r
+}
+
+// setupWebStatic 托管前端静态资源
+func setupWebStatic(r *gin.Engine) {
+	dir := config.StaticDir
+	index := filepath.Join(dir, "index.html")
+	if _, err := os.Stat(index); err != nil {
+		// 未构建前端时仅提供接口服务
+		return
+	}
+	r.Static(`/assets`, filepath.Join(dir, "assets"))
+	if _, err := os.Stat(filepath.Join(dir, "favicon.ico")); err == nil {
+		r.StaticFile(`/favicon.ico`, filepath.Join(dir, "favicon.ico"))
+	}
+	r.NoRoute(func(c *gin.Context) {
+		// 接口路径不做前端路由回退
+		if c.Request.Method != http.MethodGet || len(c.Request.URL.Path) >= 5 && c.Request.URL.Path[:5] == "/api/" {
+			c.JSON(http.StatusNotFound, gin.H{"code": -1, "msg": "接口不存在"})
+			return
+		}
+		// 命中静态文件则直接返回文件
+		if c.Request.URL.Path != "/" {
+			file := filepath.Join(dir, filepath.Clean(c.Request.URL.Path))
+			if info, err := os.Stat(file); err == nil && !info.IsDir() {
+				c.File(file)
+				return
+			}
+		}
+		// 其余路径交由前端路由处理
+		c.File(index)
+	})
 }

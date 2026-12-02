@@ -27,6 +27,15 @@ package-lock.json
 # 文件保留路径
 static/
 
+# sqlite 本地测试数据库
+*.db
+*.db-shm
+*.db-wal
+data/
+
 
 ProvideController.go
 ProvideLogic.go
+
+# macOS
+.DS_Store

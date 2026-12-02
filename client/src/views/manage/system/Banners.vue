@@ -1,532 +1,325 @@
 <template>
-  <h2 style="color: #8e48b4">首页横幅管理界面</h2>
-  <el-table
-      :data="data.banners" style="width: 100%" border size="default"
-      :row-class-name="'cus-tr'" table-layout="auto">
-    <el-table-column prop="name" label="影片名称"/>
-    <el-table-column prop="collectType" align="center" label="影片类型">
-      <template #default="scope">
-        <el-tag type="warning">{{ scope.row.cName }}</el-tag>
-      </template>
-    </el-table-column>
-    <el-table-column prop="collectType" align="center" label="上映年份">
-      <template #default="scope">
-        <el-tag type="warning">{{ scope.row.year }}</el-tag>
-      </template>
-    </el-table-column>
-    <el-table-column prop="collectType" align="center" label="影片海报">
-      <template #default="scope">
-        <el-image style="width: 180px; height: 80px" :src="scope.row.poster" :preview-src-list="[scope.row.poster]"
-                  preview-teleported fit="contain"/>
-      </template>
-    </el-table-column>
-    <el-table-column prop="collectType" align="center" label="影片封面">
-      <template #default="scope">
-        <el-image style="width: 60px; height: 80px" :src="scope.row.picture" :preview-src-list="[scope.row.picture]"
-                  preview-teleported fit="cover"/>
-      </template>
-    </el-table-column>
-    <el-table-column prop="collectType" align="center" label="排序">
-      <template #default="scope">
-        <el-tag disable-transitions>{{ scope.row.sort }}</el-tag>
-      </template>
-    </el-table-column>
-    <el-table-column prop="resultModel" align="center" label="连载状态">
-      <template #default="scope">
-        <el-tag v-if="(scope.row.remarks+'').search('更新') == -1" type="success">{{ scope.row.remark }}</el-tag>
-        <el-tag v-else type="primary">{{ scope.row.remark }}</el-tag>
-      </template>
-    </el-table-column>
-    <el-table-column label="操作" align="center">
-      <template #default="scope">
-        <el-tooltip content="绑定影片信息" placement="top">
-          <el-button type="success" :icon="Link" plain circle @click="openBindV(scope.row)"/>
-        </el-tooltip>
-        <el-tooltip content="修改海报信息" placement="top">
-          <el-button type="primary" :icon="Edit" plain circle @click="openEditV(scope.row)"/>
-        </el-tooltip>
-        <el-tooltip content="删除海报信息" placement="top">
-          <el-button type="danger" :icon="Delete" plain circle @click="delBanner(scope.row)"/>
-        </el-tooltip>
-      </template>
-    </el-table-column>
-  </el-table>
-  <div class="cus_util">
-    <el-button color="#9b49e7" :icon="CirclePlus" @click="openAddV">添加海报</el-button>
-    <el-button type="danger" :icon="TakeawayBox" @click="clearCache">清除缓存</el-button>
-  </div>
+  <div class="page">
+    <UiPageHead eyebrow="Banners" title="海报管理" desc="首页 Hero 轮播, 按排序分值从大到小展示, 修改后需清除首页缓存才会立即生效">
+      <UiButton variant="primary" icon="plus" @click="openAdd">添加海报</UiButton>
+      <UiButton icon="box" @click="clearCache">清除首页缓存</UiButton>
+    </UiPageHead>
 
+    <UiTable :columns="columns" :data="banners" row-key="id" :loading="loading" empty-text="暂无海报">
+      <template #cell-name="{ row }">
+        <div class="bn-name">
+          <strong>{{ row.name }}</strong>
+          <span class="admin-mono subtle">MID {{ row.mid || '未绑定' }}</span>
+        </div>
+      </template>
+      <template #cell-cName="{ row }">
+        <UiTag>{{ row.cName || '—' }}</UiTag>
+      </template>
+      <template #cell-poster="{ row }">
+        <img v-if="row.poster" class="admin-thumb bn-poster" :src="row.poster" alt="" loading="lazy"
+             @click="Preview([row.poster])"/>
+        <span v-else class="subtle">—</span>
+      </template>
+      <template #cell-picture="{ row }">
+        <img v-if="row.picture" class="admin-thumb bn-cover" :src="row.picture" alt="" loading="lazy"
+             @click="Preview([row.picture])"/>
+        <span v-else class="subtle">—</span>
+      </template>
+      <template #cell-sort="{ row }">
+        <span class="admin-mono">{{ row.sort }}</span>
+      </template>
+      <template #cell-remark="{ row }">
+        <UiTag :type="String(row.remark).includes('更新') ? 'warning' : 'success'">{{ row.remark || '—' }}</UiTag>
+      </template>
+      <template #cell-actions="{ row }">
+        <span class="admin-actions">
+          <UiButton circle size="sm" icon="edit" title="编辑" @click="openEdit(row)"/>
+          <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delBanner(row)"/>
+        </span>
+      </template>
+    </UiTable>
 
-  <!--Banner添加弹窗-->
-  <el-dialog v-model="data.dialogV.addV" width="680px" title="添加海报">
-    <el-form :model="data.banner">
-      <el-form-item label="影片ID&emsp;">
-        <el-input v-model.number="data.banner.mid" placeholder="影片唯一ID"/>
-      </el-form-item>
-      <el-form-item label="影片名称">
-        <el-input v-model="data.banner.name" placeholder="影片名称"/>
-      </el-form-item>
-      <el-form-item label="影片分类">
-        <el-input v-model="data.banner.cName" placeholder="影片所属分类"/>
-      </el-form-item>
-      <el-form-item label="影片海报">
-        <el-input v-model="data.banner.poster" placeholder="影片海报访问URL" class="upload_input" />
-        <el-upload :show-file-list="false" action="#" :http-request="customUpload" :data="{type: 0}" class="upload" >
-          <el-button color="#626aef" round plain :icon="UploadFilled" class="upload_btn">Upload</el-button>
-        </el-upload>
-      </el-form-item>
-      <el-form-item label="影片封面">
-        <el-input v-model="data.banner.picture" placeholder="影片封面访问URL" class="upload_input" />
-        <el-upload :show-file-list="false" action="#" :http-request="customUpload" :data="{type: 1}" class="upload"  >
-          <el-button color="#626aef" round plain :icon="UploadFilled" class="upload_btn" >Upload</el-button>
-        </el-upload>
-      </el-form-item>
-      <el-form-item label="更新状态">
-        <el-input v-model="data.banner.remark" placeholder="影片更新状态"/>
-      </el-form-item>
-      <el-form-item label="上映年份">
-        <el-input-number v-model="data.banner.year" :min="0" :step="1" :max="2100" step-strictly/>
-      </el-form-item>
-      <el-form-item label="排序分值">
-        <el-input-number v-model="data.banner.sort" :min="-100" :step="1" :max="100" step-strictly/>
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <span class="dialog-footer">
-        <el-button color="#cf48be" @click="data.dialogV.addBindV = true">绑定影片</el-button>
-        <el-button color="#9b49e7" @click="add">确认添加</el-button>
-        <el-button @click="data.dialogV.addV = false">取消</el-button>
-      </span>
-    </template>
-    <!--影片绑定弹窗-->
-    <el-dialog v-model="data.dialogV.addBindV" width="620px" title="绑定影片" align-center>
-      <el-form :model="data.banner">
-        <el-form-item label="搜索影片">
-          <el-select-v2 v-model="data.FilmId" filterable :props="{label:'name', value: 'id'}" remote
-                        :remote-method="loadingFilm" clearable
-                        :options="data.options" :loading="data.loading" placeholder="请输入需要绑定的影片名称"
-                        @change="changeFilm">
-          </el-select-v2>
-        </el-form-item>
-        <el-form-item v-if="data.film.id">
-          <div class="film_view">
-            <a href="javascript:void(0);" :style="{backgroundImage: `url('${data.film.picture}')`}"></a>
-            <div class="film_intro">
-              <h3>{{ data.film.name }}</h3>
-              <p class="tags">
-                <span class="tag_c">{{ data.film.cName }}</span>
-                <span>{{ data.film.year }}</span>
-                <span>{{ data.film.area }}</span>
-              </p>
-              <p><em>导演:</em>{{ data.film.director }}</p>
-              <p><em>主演:</em>{{ data.film.actor }}</p>
-              <p class="blurb"><em>剧情:</em>{{ (data.film.blurb + '').replaceAll('　　', '') }}</p>
-            </div>
+    <UiDialog v-model="dialog.open" :title="dialog.isEdit ? '修改海报信息' : '添加海报'" width="720px">
+      <!-- 绑定影片: 搜索后一键带入影片信息 -->
+      <div class="bind">
+        <UiField label="绑定影片" hint="输入片名搜索, 选中后点「带入影片信息」覆盖下方的名称、分类、封面、年份与状态">
+          <div class="admin-inline">
+            <UiSelect v-model="filmId" :options="filmOptions" label-key="name" value-key="id" remote clearable
+                      :loading="searching" placeholder="输入片名搜索" :empty-value="''" @search="searchFilm"
+                      @change="pickFilm"/>
+            <UiButton :disabled="!film" icon="link" @click="applyFilm">带入影片信息</UiButton>
           </div>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-      <span class="dialog-footer">
-        <el-button color="#9b49e7" @click="bindAddBanner">确认绑定</el-button>
-        <el-button @click="data.dialogV.addBindV = false">取消</el-button>
-      </span>
-      </template>
-    </el-dialog>
-  </el-dialog>
-
-  <!--影片修改搜索弹窗-->
-  <el-dialog v-model="data.dialogV.editV" width="680px" title="修改海报信息">
-    <el-form :model="data.banner">
-      <el-form-item label="影片ID&emsp;">
-        <el-input v-model.number="data.banner.mid"  placeholder="影片唯一ID"/>
-      </el-form-item>
-      <el-form-item label="影片名称">
-        <el-input v-model="data.banner.name" placeholder="影片名称"/>
-      </el-form-item>
-      <el-form-item label="影片分类">
-        <el-input v-model="data.banner.cName" placeholder="影片所属分类"/>
-      </el-form-item>
-      <el-form-item label="影片海报">
-        <el-input v-model="data.banner.poster" placeholder="影片海报访问URL" class="upload_input" />
-        <el-upload :show-file-list="false" action="#" :http-request="customUpload" :data="{type: 0}" class="upload"  >
-          <el-button color="#626aef" round plain :icon="UploadFilled" class="upload_btn" >Upload</el-button>
-        </el-upload>
-      </el-form-item>
-      <el-form-item label="影片封面">
-        <el-input v-model="data.banner.picture" placeholder="影片封面访问URL" class="upload_input" />
-        <el-upload :show-file-list="false" action="#" :http-request="customUpload" :data="{type: 1}" class="upload"  >
-          <el-button color="#626aef" round plain :icon="UploadFilled" class="upload_btn" >Upload</el-button>
-        </el-upload>
-      </el-form-item>
-      <el-form-item label="更新状态">
-        <el-input v-model="data.banner.remark" placeholder="影片更新状态"/>
-      </el-form-item>
-      <el-form-item label="上映年份">
-        <el-input-number v-model="data.banner.year" :min="0" :step="1" :max="2100" step-strictly/>
-      </el-form-item>
-      <el-form-item label="排序分值">
-        <el-input-number v-model="data.banner.sort" :min="-100" :step="1" :max="100" step-strictly/>
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <span class="dialog-footer">
-         <el-button color="#cf48be" @click="data.dialogV.editBindV = true">绑定影片</el-button>
-        <el-button color="#9b49e7" @click="edit">保存</el-button>
-        <el-button @click="data.dialogV.editV = false">取消</el-button>
-      </span>
-    </template>
-    <!--重新绑定影片-->
-    <el-dialog v-model="data.dialogV.editBindV" width="620px" title="绑定影片" align-center>
-      <el-form :model="data.banner">
-        <el-form-item label="搜索影片">
-          <el-select-v2 v-model="data.FilmId" filterable :props="{label:'name', value: 'id'}" remote
-                        :remote-method="loadingFilm" clearable
-                        :options="data.options" :loading="data.loading" placeholder="请输入需要绑定的影片名称"
-                        @change="changeFilm">
-          </el-select-v2>
-        </el-form-item>
-        <el-form-item v-if="data.film.id">
-          <div class="film_view">
-            <a href="javascript:void(0);" :style="{backgroundImage: `url('${data.film.picture}')`}"></a>
-            <div class="film_intro">
-              <h3>{{ data.film.name }}</h3>
-              <p class="tags">
-                <span class="tag_c">{{ data.film.cName }}</span>
-                <span>{{ data.film.year }}</span>
-                <span>{{ data.film.area }}</span>
-              </p>
-              <p><em>导演:</em>{{ data.film.director }}</p>
-              <p><em>主演:</em>{{ data.film.actor }}</p>
-              <p class="blurb"><em>剧情:</em>{{ (data.film.blurb + '').replaceAll('　　', '') }}</p>
-            </div>
-          </div>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-      <span class="dialog-footer">
-        <el-button color="#9b49e7" @click="bindAddBanner">确认绑定</el-button>
-        <el-button @click="data.dialogV.addBindV = false">取消</el-button>
-      </span>
-      </template>
-    </el-dialog>
-  </el-dialog>
-
-  <!--搜索绑定的影片-->
-  <el-dialog v-model="data.dialogV.bindV" width="680px" title="绑定影片">
-    <el-form :model="data.banner">
-      <el-form-item label="搜索影片">
-        <el-select-v2 v-model="data.FilmId" filterable :props="{label:'name', value: 'id'}" remote
-                      :remote-method="loadingFilm" clearable
-                      :options="data.options" :loading="data.loading" placeholder="请输入需要绑定的影片名称"
-                      @change="changeFilm">
-        </el-select-v2>
-      </el-form-item>
-      <el-form-item v-if="data.film.id">
-        <div class="film_view">
-          <a :href="`/filmDetail?link=${data.film.id}`" :style="{backgroundImage: `url('${data.film.picture}')`}"></a>
-          <div class="film_intro">
-            <h3>{{ data.film.name }}</h3>
-            <p class="tags">
-              <span class="tag_c">{{ data.film.cName }}</span>
-              <span>{{ data.film.year }}</span>
-              <span>{{ data.film.area }}</span>
+        </UiField>
+        <div v-if="film" class="film-card">
+          <img class="film-card__cover" :src="film.picture" alt=""/>
+          <div class="film-card__body">
+            <h4 class="film-card__title">{{ film.name }}</h4>
+            <p class="film-card__meta">
+              <UiTag type="accent">{{ film.cName }}</UiTag>
+              <span>{{ film.year }}</span>
+              <span>{{ film.area }}</span>
+              <span>{{ film.remarks }}</span>
             </p>
-            <p><em>导演:</em>{{ data.film.director }}</p>
-            <p><em>主演:</em>{{ data.film.actor }}</p>
-            <p class="blurb"><em>剧情:</em>{{ (data.film.blurb + '').replaceAll('　　', '') }}</p>
+            <p class="line-1"><em>导演</em>{{ film.director || '—' }}</p>
+            <p class="line-1"><em>主演</em>{{ film.actor || '—' }}</p>
+            <p class="line-2"><em>剧情</em>{{ String(film.blurb || '').replaceAll('　　', '') }}</p>
           </div>
         </div>
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <span class="dialog-footer">
-        <el-button color="#9b49e7" @click="bindFilm">确认绑定</el-button>
-        <el-button @click="data.dialogV.bindV = false">取消</el-button>
-      </span>
-    </template>
-  </el-dialog>
+      </div>
 
+      <div class="admin-form">
+        <UiField label="影片 ID">
+          <UiInput v-model="banner.mid" number placeholder="影片唯一 ID"/>
+        </UiField>
+        <UiField label="影片名称">
+          <UiInput v-model="banner.name" placeholder="影片名称"/>
+        </UiField>
+        <UiField label="影片分类">
+          <UiInput v-model="banner.cName" placeholder="影片所属分类"/>
+        </UiField>
+        <UiField label="更新状态">
+          <UiInput v-model="banner.remark" placeholder="例: 已完结"/>
+        </UiField>
+        <UiField label="横幅海报" class="is-full" hint="Hero 背景大图, 建议横版">
+          <div class="admin-inline">
+            <UiInput v-model="banner.poster" placeholder="海报访问 URL" clearable/>
+            <UiUpload :loading="uploading === 'poster'" @file="(f) => onUpload(f, 'poster')"/>
+          </div>
+        </UiField>
+        <UiField label="竖版封面" class="is-full">
+          <div class="admin-inline">
+            <UiInput v-model="banner.picture" placeholder="封面访问 URL" clearable/>
+            <UiUpload :loading="uploading === 'picture'" @file="(f) => onUpload(f, 'picture')"/>
+          </div>
+        </UiField>
+        <UiField label="上映年份">
+          <UiNumber v-model="banner.year" :min="0" :max="2100"/>
+        </UiField>
+        <UiField label="排序分值" hint="-100 ~ 100, 越大越靠前">
+          <UiNumber v-model="banner.sort" :min="-100" :max="100"/>
+        </UiField>
+      </div>
+
+      <template #footer>
+        <UiButton @click="dialog.open = false">取消</UiButton>
+        <UiButton variant="primary" :loading="dialog.saving" @click="save">{{ dialog.isEdit ? '保存' : '确认添加' }}</UiButton>
+      </template>
+    </UiDialog>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { reactive, ref, onMounted } from 'vue'
+import { ApiGet, ApiPost } from '@/utils/request'
+import { toast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
+import { uploadImage } from '@/utils/upload'
+import { Preview } from '@/utils/preview'
 import {
-  CirclePlus,
-  Delete,
-  Edit,
-  Link, TakeawayBox, UploadFilled,
-} from "@element-plus/icons-vue";
-import {onMounted, reactive} from "vue";
-import {ApiGet, ApiPost} from "../../../utils/request";
-import {ElMessage} from "element-plus";
+  UiButton, UiDialog, UiField, UiInput, UiNumber, UiPageHead, UiSelect, UiTable, UiTag, UiUpload,
+} from '@/components/ui'
+import type { UiColumn } from '@/components/ui'
 
-// 渲染数据维护
-const data = reactive({
-  banners: [],
-  banner: {id: '', mid: 0, name: '', cName: '', poster: '', picture: '', year: 0, remark: '', sort: 0},
-  loading: false,
-  FilmId: '',
-  film: {},
-  options: [{}],
-  dialogV: {
-    addV: false,
-    editV: false,
-    bindV: false,
-    addBindV: false,
-    editBindV: false,
-  }
-})
+const columns: UiColumn[] = [
+  { key: 'name', label: '影片', minWidth: '160px' },
+  { key: 'cName', label: '分类', align: 'center' },
+  { key: 'year', label: '年份', align: 'center' },
+  { key: 'poster', label: '横幅海报', align: 'center' },
+  { key: 'picture', label: '封面', align: 'center' },
+  { key: 'sort', label: '排序', align: 'center', sortable: true },
+  { key: 'remark', label: '连载状态', align: 'center' },
+  { key: 'actions', label: '操作', align: 'center' },
+]
 
-// banner添加功能组
-const openAddV = () => {
-  data.banner = {id: '', mid: 0, name: '', cName: '', poster: '', picture: '', year: 0, remark: '', sort: 0}
-  data.dialogV.addV = true
-}
-const bindAddBanner = () => {
-  // 同步绑定的影片信息到当前Banner
-  data.banner.mid = data.film.id
-  data.banner.name = data.film.name
-  data.banner.cName = data.film.cName
-  data.banner.picture = data.film.picture
-  data.banner.year = parseInt(data.film.year)
-  data.banner.remark = data.film.remarks
-  data.dialogV.addBindV = false
-  data.dialogV.editBindV = false
-  ElMessage.success({message: "影片信息绑定成功!!!"})
-}
-const add = () => {
-  ApiPost('/manage/banner/add', data.banner).then((resp: any) => {
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      data.banner = {id: '', mid: 0, name: '', cName: '', poster: '', picture: '', year: 0, remark: '', sort: 0}
-      data.dialogV.addV = false
-      getBanners()
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
+const blankBanner = () => ({ id: '', mid: 0 as number | string, name: '', cName: '', poster: '', picture: '', year: 0, remark: '', sort: 0 })
 
-// 修改功能组
-const openEditV = (b: any) => {
-  data.banner = b
-  data.dialogV.editV = true
-
-}
-const edit = () => {
-  ApiPost('/manage/banner/update', data.banner).then((resp: any) => {
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      data.banner = {id: '', mid: 0, name: '', cName: '', poster: '', picture: '', year: 0, remark: '', sort: 0}
-      data.dialogV.editV = false
-      getBanners()
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-
-// 绑定功能组
-const openBindV = (b: any) => {
-  data.banner = b
-  data.dialogV.bindV = true
-}
-const loadingFilm = (query: string) => {
-  if (query) {
-    data.loading = true
-    setTimeout(() => {
-      data.loading = false
-      ApiGet('/searchFilm', {keyword: query, current: 0}).then((resp: any) => {
-        if (resp.code == 0) {
-          data.options = resp.data.list
-        } else {
-          ElMessage.warning({message: resp.msg, duration: 1000})
-          data.options = []
-        }
-      })
-    }, 1500)
-  }
-
-}
-const changeFilm = (val: any) => {
-  data.options.forEach(item => {
-    if (item.id == val) {
-      data.film = item
-    }
-  })
-}
-const bindFilm = () => {
-  // 同步绑定的影片信息到当前Banner
-  data.banner.mid = data.film.id
-  data.banner.name = data.film.name
-  data.banner.cName = data.film.cName
-  data.banner.picture = data.film.picture
-  data.banner.year = parseInt(data.film.year)
-  data.banner.remark = data.film.remarks
-  ApiPost('/manage/banner/update', data.banner).then((resp: any) => {
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      data.banner = {id: '', mid: 0, name: '', cName: '', poster: '', picture: '', year: 0, remark: '', sort: 0}
-      data.dialogV.bindV = false
-      getBanners()
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-
-// 删除海报信息
-const delBanner = (b: any) => {
-  ApiGet('/manage/banner/del', {id: b.id}).then((resp: any) => {
-    if (resp.code === 0) {
-      ElMessage.success({message: resp.msg})
-      getBanners()
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-
-// 清除海报信息
-const clearCache = () => {
-  ApiGet('/cache/del').then((resp: any) => {
-    if (resp.code == 0) {
-      ElMessage.success({message: resp.msg})
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-
-// 上传并回填图片信息
-const customUpload = (options: any) => {
-  let file = options.file
-  let formData = new FormData();
-  formData.append("file", file)
-  ApiPost(`/manage/file/upload`, formData).then((resp: any) => {
-    if (resp.code === 0) {
-      switch (options.data.type) {
-        case 0:
-          data.banner.poster = resp.data
-          break
-        case 1:
-          data.banner.picture = resp.data
-          break
-      }
-      ElMessage.success({message: resp.msg})
-    } else {
-      ElMessage.error({message: resp.msg})
-    }
-  })
-}
-const changePicture = (r: any) => {
-  console.log(r)
-}
+const loading = ref(false)
+const banners = ref<any[]>([])
+const banner = ref(blankBanner())
+const dialog = reactive({ open: false, isEdit: false, saving: false })
+const uploading = ref<'' | 'poster' | 'picture'>('')
 
 const getBanners = () => {
-  ApiGet(`/manage/banner/list`).then((resp: any) => {
-    if (resp.code === 0) {
-      data.banners = resp.data
-    } else {
-      ElMessage.error({message: resp.msg})
+  loading.value = true
+  ApiGet('/manage/banner/list').then((resp: any) => {
+    if (resp.code === 0) banners.value = resp.data || []
+    else toast.error(resp.msg)
+  }).finally(() => (loading.value = false))
+}
+
+const resetBind = () => {
+  filmId.value = ''
+  film.value = null
+  filmOptions.value = []
+}
+
+const openAdd = () => {
+  banner.value = blankBanner()
+  resetBind()
+  dialog.isEdit = false
+  dialog.open = true
+}
+
+const openEdit = (row: any) => {
+  // 复制一份再编辑, 取消时不影响列表
+  banner.value = { ...blankBanner(), ...row }
+  resetBind()
+  dialog.isEdit = true
+  dialog.open = true
+}
+
+const save = () => {
+  const b = banner.value
+  if (!b.name.trim()) return toast.error('影片名称不能为空')
+  const payload = { ...b, mid: Number(b.mid) || 0 }
+  const url = dialog.isEdit ? '/manage/banner/update' : '/manage/banner/add'
+  dialog.saving = true
+  ApiPost(url, payload).then((resp: any) => {
+    if (toast.result(resp)) {
+      dialog.open = false
+      getBanners()
     }
+  }).finally(() => (dialog.saving = false))
+}
+
+const delBanner = async (row: any) => {
+  if (!(await confirm({ title: '删除海报', message: `确认删除「${row.name}」的海报?`, danger: true, confirmText: '删除' }))) return
+  ApiGet('/manage/banner/del', { id: row.id }).then((resp: any) => {
+    if (toast.result(resp)) getBanners()
   })
 }
 
-onMounted(() => {
-  // 初始化banners数据
-  getBanners()
-})
+const clearCache = () => {
+  ApiGet('/cache/del').then((resp: any) => toast.result(resp))
+}
 
+const onUpload = async (file: File, field: 'poster' | 'picture') => {
+  uploading.value = field
+  const url = await uploadImage(file)
+  uploading.value = ''
+  if (url) banner.value[field] = url
+}
 
+// ---------------------------- 影片绑定 ----------------------------
+const filmId = ref<any>('')
+const film = ref<any>(null)
+const filmOptions = ref<any[]>([])
+const searching = ref(false)
+let searchSeq = 0
+
+const searchFilm = (keyword: string) => {
+  if (!keyword) {
+    filmOptions.value = []
+    return
+  }
+  const seq = ++searchSeq
+  searching.value = true
+  ApiGet('/searchFilm', { keyword, current: 1 }).then((resp: any) => {
+    // 只采用最后一次搜索的结果
+    if (seq !== searchSeq) return
+    filmOptions.value = resp.code === 0 ? resp.data?.list || [] : []
+  }).finally(() => {
+    if (seq === searchSeq) searching.value = false
+  })
+}
+
+const pickFilm = (id: any) => {
+  film.value = filmOptions.value.find((f) => f.id === id) || null
+}
+
+const applyFilm = () => {
+  const f = film.value
+  if (!f) return
+  Object.assign(banner.value, {
+    mid: f.id,
+    name: f.name,
+    cName: f.cName,
+    picture: f.picture,
+    year: parseInt(f.year) || 0,
+    remark: f.remarks,
+  })
+  toast.success('已带入影片信息, 保存后生效')
+}
+
+onMounted(getBanners)
 </script>
 
 <style scoped>
-
-.upload_input {
-  width: 76%;
+.bn-name {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
 }
 
-.upload {
-  height: 32px;
-  margin-left: 10px;
+.bn-name strong {
+  font-weight: 600;
+  color: var(--fg);
 }
 
-.upload_btn {
+.bn-poster {
+  width: 132px;
+  height: 60px;
   margin: 0 auto;
 }
 
-.film_view {
-  max-width: 100%;
+.bn-cover {
+  width: 45px;
+  height: 60px;
+  margin: 0 auto;
+}
+
+.bind {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.film-card {
   display: flex;
-  background: rgba(255, 255, 255, 0.25);
-  padding: 16px;
-  min-height: 200px;
-  max-height: 200px;
-  border-radius: 10px;
-  margin: 16px 0;
+  gap: 1rem;
+  margin-top: .9rem;
+  padding: .85rem;
+  border-radius: var(--r-md);
+  background: var(--surface);
 }
 
-.film_view a {
-  flex: 1;
-  border-radius: 8px;
-  background-size: cover;
+.film-card__cover {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
 }
 
-.film_intro {
-  max-width: 75%;
-  margin-left: 10px;
-  flex: 3;
-  /*flex-grow: 4;*/
-  text-align: left;
-  padding: 0 10px;
-  font-size: 15px;
-  position: relative;
-}
-
-.film_view h3, p, button {
-  margin: 3px 0 3px 0;
-}
-
-.film_view p {
-  max-width: 90%;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.film_view p em {
-  font-weight: bold;
-  margin-right: 8px;
-}
-
-.film_view button {
-  background-color: orange;
-  border-radius: 20px;
-  border: none !important;
-  color: #ffffff;
-  font-weight: bold;
-  position: absolute;
-  margin-bottom: 2px;
-  bottom: 0;
-}
-
-.tags {
+.film-card__body {
   display: flex;
-  width: 90%;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: .3rem;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--fg-muted);
 }
 
-.tags .tag_c {
-  background: rgba(155, 73, 231, 0.72);
+.film-card__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg);
 }
 
-.tags span {
-  border-radius: 5px;
-  padding: 3px 5px;
-  background: rgba(66, 66, 66);
-  color: #c9c4c4;
-  margin-right: 10px;
+.film-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  color: var(--fg-subtle);
 }
 
+.film-card__body em {
+  margin-right: .5rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--fg-subtle);
+}
 </style>

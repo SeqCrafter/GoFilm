@@ -3,11 +3,13 @@ package controller
 import (
 	"errors"
 	"fmt"
-	"github.com/gin-gonic/gin"
 	"server/logic"
 	"server/model/system"
 	"server/plugin/SystemInit"
 	"server/plugin/common/util"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
 )
 
 func ManageIndex(c *gin.Context) {
@@ -143,6 +145,79 @@ func BannerDel(c *gin.Context) {
 		}
 	}
 	system.Failed("海报信息删除失败", c)
+}
+
+// ------------------------------------------------------ 专题合集 ------------------------------------------------------
+
+// TopicManageList 专题合集列表(含关联影片数量)
+func TopicManageList(c *gin.Context) {
+	system.Success(system.GetTopics(), "专题列表获取成功", c)
+}
+
+// TopicFind 获取ID对应的专题信息
+func TopicFind(c *gin.Context) {
+	id, err := strconv.Atoi(c.Query("id"))
+	if err != nil {
+		system.Failed("专题信息获取失败, ID信息异常", c)
+		return
+	}
+	topic := system.GetTopicById(uint(id))
+	if topic == nil {
+		system.Failed("专题信息不存在", c)
+		return
+	}
+	system.Success(topic, "专题信息获取成功", c)
+}
+
+// TopicAdd 添加专题
+func TopicAdd(c *gin.Context) {
+	var t system.Topic
+	if err := c.ShouldBindJSON(&t); err != nil {
+		system.Failed("专题参数提交异常", c)
+		return
+	}
+	if len(t.Name) <= 0 {
+		system.Failed("专题名称不能为空", c)
+		return
+	}
+	t.ID = 0
+	if err := system.SaveTopic(t); err != nil {
+		system.Failed(fmt.Sprint("专题添加失败: ", err), c)
+		return
+	}
+	system.SuccessOnlyMsg("专题添加成功", c)
+}
+
+// TopicUpdate 更新专题
+func TopicUpdate(c *gin.Context) {
+	var t system.Topic
+	if err := c.ShouldBindJSON(&t); err != nil {
+		system.Failed("专题参数提交异常", c)
+		return
+	}
+	if t.ID == 0 || len(t.Name) <= 0 {
+		system.Failed("专题更新失败, 参数不完整", c)
+		return
+	}
+	if err := system.SaveTopic(t); err != nil {
+		system.Failed(fmt.Sprint("专题更新失败: ", err), c)
+		return
+	}
+	system.SuccessOnlyMsg("专题更新成功", c)
+}
+
+// TopicDel 删除专题
+func TopicDel(c *gin.Context) {
+	id, err := strconv.Atoi(c.Query("id"))
+	if err != nil {
+		system.Failed("删除失败, ID信息异常", c)
+		return
+	}
+	if err := system.DelTopic(uint(id)); err != nil {
+		system.Failed(fmt.Sprint("专题删除失败: ", err), c)
+		return
+	}
+	system.SuccessOnlyMsg("专题删除成功", c)
 }
 
 // ------------------------------------------------------ 参数校验 ------------------------------------------------------

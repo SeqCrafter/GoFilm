@@ -1,8 +1,5 @@
 import {defineConfig} from 'vite'
 import vue from "@vitejs/plugin-vue"
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
-import {ElementPlusResolver} from "unplugin-vue-components/resolvers";
 // @ts-ignore
 import path from 'path'
 import { fileURLToPath, URL } from 'node:url' // 1. 导入 node:url 模块
@@ -15,18 +12,21 @@ export default defineConfig({
     // 本地测试环境
     server: {
         host: '0.0.0.0',
-        port: 3600,
+        port: Number(process.env.PORT) || 3600,
+        // 后台"开发计划"页面需要读取项目根目录的 PLAN.md
+        fs: {
+            allow: [path.resolve(__dirname, '.'), path.resolve(__dirname, '..')],
+        },
         proxy: {
+            // 后端的接口统一在 /api 下, 直接透传不重写
             "/api": {
-                target: `http://127.0.0.1:3601`,
-                // target: `http://www.mubai.us.ci:3601`,
+                target: process.env.API_TARGET || `http://127.0.0.1:3601`,
                 changeOrigin: true, // 允许跨域
-                rewrite: path => path.replace(/^\/api/, '')
             }
         },
     },
 
-    // nginx发布构建时使用此配置
+    // nginx发布构建时使用此配置(由 nginx 将 /api 转发到后端)
     // server: {
     //     host: 'localhost',
     //     port: 3600,
@@ -34,19 +34,12 @@ export default defineConfig({
     //         "/api": {
     //             target: `http://localhost`,
     //             changeOrigin: true, // 允许跨域
-    //             rewrite: path => path.replace(/^\/api/,'')
     //         }
     //     },
     // },
 
     plugins: [
         vue(),
-        AutoImport({
-            resolvers: [ElementPlusResolver()],
-        }),
-        Components({
-            resolvers: [ElementPlusResolver()],
-        }),
     ],
     css: {devSourcemap: true},
     esbuild: {

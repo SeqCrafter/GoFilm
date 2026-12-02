@@ -2,165 +2,164 @@
 
 ## 简介
 
-- server 是本项目的后端项目
-- 主要用于提供前端项目需要的 API数据接口, 以及数据搜集和更新
-- 实现思路 : 
-  - 使用 gocolly 获取公开的影视资源, 
-  - 将请求数据通过程序处理整合成统一格式后使用redis进行暂存
-  - 使用 mysql 存储收录的影片的检索信息, 用于影片检索, 分类
-  - 使用 gin 作为web服务, 提供相应api接口
-- 项目依赖
+- server 是本项目的后端, 为前台与管理后台提供 `/api` 下的全部接口, 并负责影视资源采集与定时更新
+- 实现思路:
+  - 使用 gocolly 请求公开的影视资源站, 将数据整理成统一格式后直接写入数据库(主站按 `mid` upsert, 附属站按 `(sid, mid)` upsert)
+  - 使用 gorm 访问数据库: 本地默认 `sqlite`(纯 Go 驱动, `CGO_ENABLED=0` 可编译, 文件即用), 部署使用 `postgres`, 同一套模型启动时自动建表
+  - 站点配置、分类树、轮播、采集站、定时任务、首页缓存等原先放在 Redis 的数据, 统一保存在 `sys_config` 表; 不再依赖 Redis
+  - 使用 gin 提供 web 服务, 部署时同时托管前端构建产物并做 history 路由回退
+- 主要依赖(版本以 `go.mod` 为准)
 
-```go
-# gin web服务框架, 用于处理与前端工程的交互
-github.com/gin-gonic/gin v1.9.0
-# gocolly go语言爬虫框架, 用于搜集公共影视资源
-github.com/gocolly/colly/v2 v2.1.0
-# go-redis redis交互程序
-github.com/redis/go-redis/v9 v9.0.2
-# gorm 用于处理与mysql数据库的交互
-gorm.io/gorm v1.24.6
-gorm.io/driver/mysql v1.4.7
+```text
+github.com/gin-gonic/gin        web 服务框架
+github.com/gocolly/colly/v2     爬虫框架, 采集公共影视资源
+github.com/robfig/cron/v3       定时任务
+github.com/golang-jwt/jwt/v5    管理后台登录凭证
+gorm.io/gorm                    ORM
+github.com/glebarez/sqlite      sqlite 驱动(纯 Go, 基于 modernc)
+gorm.io/driver/postgres         postgres 驱动(pgx)
 ```
 
 
 
 ## 项目结构
 
-> 项目主要目录结构
-
-- config				用于存放项目中使用的配置信息和静态常量
-- controller	      请求处理控制器
-- logic                请求处理逻辑实现
-- model              数据模型结构体以及与数据库交互
-- plugin              项目所需的插件工具集合
-  - common     公共依赖
-  - db              数据库配置信息
-  - spider         gocolly配置, 执行逻辑, 数据前置处理等
+- config        配置项: 环境变量读取(`Env()`)、表名与 sys_config key 常量、安全配置
+- controller    请求处理控制器(参数解析与响应)
+- logic         业务逻辑
+- model         数据模型以及与数据库的交互
+  - collect     采集站原始数据结构
+  - system      本站数据表与响应 VO
+- plugin        插件工具集合
+  - SystemInit  启动时的建表与默认数据初始化(站点配置、管理员、轮播等)
+  - common      公共工具(数据转换、参数、字符串/文件/请求工具)
+  - db          数据库连接(sqlite / postgres 双驱动)与可移植的 `TruncateTable`
+  - middleware  跨域、JWT 校验、XML 处理中间件
+  - spider      采集核心逻辑与定时任务
+- router        路由注册与前端静态资源托管
 
 ```text
-server                          
-├─ config                       
-│  └─ DataConfig.go             
-├─ controller                   
-│  ├─ IndexController.go        
-│  └─ SpiderController.go       
-├─ logic                        
-│  ├─ IndexLogic.go             
-│  └─ SpiderLogic.go            
-├─ model                        
-│  ├─ Categories.go             
-│  ├─ Movies.go                 
-│  ├─ RequestParams.go          
-│  ├─ ResponseJson.go           
-│  └─ Search.go                 
-├─ plugin                       
-│  ├─ common                    
-│  │  ├─ dp                     
-│  │  │  ├─ ProcessCategory.go  
-│  │  │  └─ ProcessMovies.go    
-│  │  ├─ param                  
-│  │  │  └─ SimpleParam.go      
-│  │  └─ util                   
-│  │     ├─ FileDownload.go     
-│  │     └─ Request.go          
-│  ├─ db                        
-│  │  ├─ mysql.go               
-│  │  └─ redis.go               
-│  └─ spider                    
-│     ├─ Spider.go              
-│     └─ SpiderCron.go          
-├─ router                       
-│  └─ router.go                 
-├─ go.mod                       
-├─ go.sum                       
-├─ main.go                      
-└─ README.md                    
+server
+├─ config
+│  ├─ DataConfig.go          环境变量与常量
+│  ├─ PrivideConfig.go
+│  └─ SecurityConfig.go
+├─ controller                CollectController / CronController / FileController / FilmController
+│                            IndexController / ManageController / SpiderController / UserController
+├─ logic                     与 controller 一一对应的业务逻辑
+├─ model
+│  ├─ collect                FilmDetail.go / FilmList.go
+│  └─ system                 Categories / CollectRecord / CollectSource / Crontab / FileUpload / Jwt
+│                            KV(sys_config) / Manage / Movies / Response / Search / SearchTag
+│                            Topic / User / VirtualObject
+├─ plugin
+│  ├─ SystemInit             DatabaseInIt.go / SpiderInit.go / WebSiteInit.go
+│  ├─ common                 conver / param / util
+│  ├─ db                     db.go
+│  ├─ middleware             Cors.go / HandleJwt.go / HandleXml.go
+│  └─ spider                 Spider.go / SpiderCore.go / SpiderCron.go
+├─ router
+│  └─ router.go
+├─ go.mod
+├─ go.sum
+├─ main.go
+└─ README.md
 ```
 
 
 
 ## 启动方式
 
-### 本地运行
+### 本地运行(零依赖, sqlite)
 
-1.  数据库初始化, 本地需要有 MySQL 和 Redis 数据库, MySQL中需手动创建名为 `FilmSite` 的数据库
-2.  修改 `server/config/DataConfig.go` 目录下的 mysql.go 和 redis.go 中的连接地址和用户名密码
+本地测试默认使用 sqlite, 无需安装任何数据库, 数据库文件即用:
 
-```go
-
-// mysql连接配置信息
-MysqlDsn = "root:root@(192.168.20.5:3601)/FilmSite?charset=utf8mb4&parseTime=True&loc=Local"
-// redis连接配置信息
-RedisAddr     = `192.168.20.5:3602`
-RedisPassword = `root`
-RedisDBNo     = 0
+```bash
+cd server
+# 默认 DB_DRIVER=sqlite, DB_DSN=./data/gofilm.db
+go run ./main.go
 ```
 
-3. 在 server 目录下执行 `go run main.go`
+常用环境变量:
+
+| 变量      | 说明                           | 默认值            |
+| --------- | ------------------------------ | ----------------- |
+| DB_DRIVER | 数据库类型, sqlite \| postgres | sqlite            |
+| DB_DSN    | sqlite 文件路径或 postgres 连接串, 也可用 DATABASE_URL | ./data/gofilm.db |
+| PORT      | 监听端口                       | 3601              |
+| STATIC_DIR| 前端构建产物目录(托管时)      | ./static/web      |
+| UPLOAD_DIR| 上传与图片同步目录            | ./static/upload/gallery |
+| DB_LOG    | 为 1 时打印执行的 SQL          | 0                 |
+
+管理后台默认账号 `admin` / `admin`, 后台登录页 http://127.0.0.1:3600/admin/login,
+管理后台 http://127.0.0.1:3600/admin (旧地址 `/manage/*` 自动跳转). 登录后可在后台顶栏「修改密码」中修改.
+前台 `/login`、`/register` 是普通用户的登录与注册, 注册用户角色为 `member`, 不能进入后台.
+
+### 部署(使用 postgres)
+
+```bash
+# 在项目根目录一键启动应用 + postgres
+docker compose up -d
+```
+
+也可以用环境变量指向已有的 postgres:
+
+```bash
+DB_DRIVER=postgres \
+DB_DSN="postgres://gofilm:gofilm@127.0.0.1:5432/gofilm?sslmode=disable&TimeZone=Asia/Shanghai" \
+go run ./main.go
+```
+
+部署时由后端直接托管前端构建产物(`client/dist` → `STATIC_DIR`), 接口全部挂载在 `/api` 下,
+页面路由不会与接口冲突, 不再需要 nginx 反代.
 
 
 
 ## 数据库信息简介
 
-#### 1.Mysql  
+启动时 `plugin/SystemInit/DatabaseInIt.go` 会按当前驱动自动建表, 可重复执行. 索引通过 gorm 字段标签声明.
 
-> 连接信息(以docker compose部署为例) :
+| 数据表          | 用途 |
+| --------------- | ---- |
+| sys_config      | 键值配置表: 分类树、站点配置、轮播、采集站列表、定时任务、首页缓存(30 分钟过期) |
+| search          | 影片检索信息, 用于搜索、分类、排序、排行 |
+| movie_details   | 主站影片详情(按 `mid` 唯一) |
+| slave_infos     | 附属站点的播放列表(按 `(sid, mid)` 唯一) |
+| search_tags     | 剧情/地区/语言/年份等筛选标签, `score` 为出现次数 |
+| users           | 管理员账户 |
+| user_tokens     | 当前有效的登录 token(单点登录校验) |
+| files           | 上传与同步的图片信息 |
+| picture_queue   | 待同步到本地的图片队列 |
+| failure_records | 采集失败记录, 供重试 |
+| topics          | 专题合集 |
 
-```yaml
- mysql:
- 	ip: 部署的服务器IP
-    port: 3610
-    username: root
-    password: root
-    database: FilmSite
-```
+> search 表主要字段
 
-> 数据库结构
+| 字段名称      | 类型     | 字段释义               |
+| ------------- | -------- | ---------------------- |
+| id            | bigint   | 自增主键               |
+| created_at    | datetime | 记录创建时间           |
+| updated_at    | datetime | 记录更新时间           |
+| deleted_at    | datetime | 逻辑删除字段           |
+| mid           | bigint   | 影片ID                 |
+| cid           | bigint   | 二级分类ID             |
+| pid           | bigint   | 一级分类ID             |
+| name          | text     | 影片名称               |
+| sub_title     | text     | 子标题(影片别名)       |
+| c_name        | text     | 分类名称               |
+| class_tag     | text     | 剧情标签               |
+| area          | text     | 地区                   |
+| language      | text     | 语言                   |
+| year          | bigint   | 上映年份               |
+| initial       | text     | 首字母                 |
+| score         | double   | 豆瓣评分               |
+| update_stamp  | bigint   | 影片更新时间戳         |
+| hits          | bigint   | 热度(播放次数)         |
+| state         | text     | 状态(正片)             |
+| remarks       | text     | 更新状态(完结 \| xx集) |
+| release_stamp | bigint   | 上映时间戳             |
 
-- 数据库: FilmSite
-  - 数据表 search
-
-> search 表 (用于记录影片的相关检索信息, 主要用于影片的 搜索, 分类, 排序 等)
-
-| 字段名称     | 类型     | 字段释义               |
-| ------------ | -------- | ---------------------- |
-| id           | bigint   | 自增主键               |
-| created_at   | datetime | 记录创建时间           |
-| updated_at   | datetime | 记录更新时间           |
-| deleted_at   | datetime | 逻辑删除字段           |
-| mid          | bigint   | 影片ID                 |
-| cid          | bigint   | 二级分类ID             |
-| pid          | bigint   | 一级分类ID             |
-| name         | varchar  | 影片名称               |
-| sub_title    | varchar  | 子标题(影片别名)       |
-| c_name       | varchar  | 分类名称               |
-| class_tag    | varchar  | 剧情标签               |
-| area         | varchar  | 地区                   |
-| language     | varchar  | 语言                   |
-| year         | bigint   | 上映年份               |
-| initial      | varchar  | 首字母                 |
-| score        | double   | 豆瓣评分               |
-| update_stamp | bigint   | 影片更新时间戳         |
-| hits         | bigint   | 热度(播放次数)         |
-| state        | varchar  | 状态(正片)             |
-| remarks      | varchar  | 更新状态(完结 \| xx集) |
-| release_data | bigint   | 上映时间戳             |
-
-
-
-#### 2.Redis
-
-> 连接信息(以docker compose部署为例) : 
-
-```yaml
-  ## 部署时默认使用如下信息
-  redis:
-  	ip: 部署的服务器IP
-    port: 3620
-    password: root
-    DB: 0  ##使用的redis数据库为0号库
-```
+全文检索使用 `LIKE` 匹配 `name` / `sub_title`, sqlite 与 postgres 行为一致.
 
 
 
@@ -170,6 +169,7 @@ RedisDBNo     = 0
 
 #### 1. API接口基本信息
 
+- 所有接口都挂在 `/api` 前缀下, 例如 `GET /api/index`
 - 响应结构
 
 ```text
@@ -182,18 +182,48 @@ RedisDBNo     = 0
 
 
 
-| 名称               | URL                 | client component                              | Method | Params                                                       |
-| ------------------ | :------------------ | --------------------------------------------- | ------ | ------------------------------------------------------------ |
-| 首页数据           | /index              | client/src/views/index/Home.vue               | GET    | 无                                                           |
-| 网站基本配置信息   | /config/basic       | client/src/components/index/Header.vue        | GET    | 无                                                           |
-| 影片分类导航       | /navCategory        | client/src/components/index/Header.vue        | GET    | 无                                                           |
-| 影片详情           | /filmDetail         | client/src/views/index/FilmDetails.vue        | GET    | id   (int, 影片ID)                                           |
-| 影片播放页数据     | /filmPlayInfo       | client/src/views/index/Play.vue               | GET    | id   (int, 影片ID) <br>playFrom   (string, 播放源ID)<br>episode   (int, 集数索引) |
-| 影片检索(名称搜索) | /searchFilm         | client/src/views/index/SearchFilm.vue         | GET    | keyword   (string, 影片名)                                   |
-| 影片分类首页       | /filmClassify       | client/src/views/index/FilmClassify.vue       | GET    | Pid   (int, 一级分类ID)                                      |
-| 影片分类详情页     | /filmClassidySearch | client/src/views/index/FilmClassifySearch.vue | GET    | Pid   (int, 一级分类ID)<br>Category   (int, 二级分类ID)<br>Plot   (string, 剧情)<br>Area   (string, 地区)<br>Language   (string, 语言)<br>Year   (string, 年份)<br>Sort   (string, 排序方式) |
+| 名称               | URL                  | 前端页面                          | Method | Params |
+| ------------------ | :------------------- | --------------------------------- | ------ | ------ |
+| 首页数据           | /index               | client/src/views/Home.vue         | GET    | 无. 返回 banners / trending / newArrivals / rank / topics / content |
+| 网站基本配置信息   | /config/basic        | components/layout/AppHeader.vue 等 | GET    | 无 |
+| 影片分类导航       | /navCategory         | components/layout/AppHeader.vue   | GET    | 无 |
+| 影片详情           | /filmDetail          | client/src/views/Detail.vue       | GET    | id (int, 影片ID) |
+| 影片播放页数据     | /filmPlayInfo        | client/src/views/Play.vue         | GET    | id (int, 影片ID)<br>playFrom (string, 播放源ID)<br>episode (int, 集数索引) |
+| 影片检索(名称搜索) | /searchFilm          | client/src/views/Search.vue       | GET    | keyword (string, 影片名)<br>current (int, 页码) |
+| 影片分类首页       | /filmClassify        | client/src/views/Browse.vue       | GET    | Pid (int, 一级分类ID) |
+| 影片分类筛选       | /filmClassifySearch  | client/src/views/Browse.vue       | GET    | Pid (int, 一级分类ID)<br>Category (int, 二级分类ID)<br>Plot / Area / Language / Year (string)<br>Sort (string, 排序方式) |
+| 热度排行           | /rank                | client/src/views/Rank.vue         | GET    | period (week \| month)<br>current / pageSize |
+| 排行 Top           | /rank/top            | client/src/views/Home.vue         | GET    | period (week \| month)<br>limit |
+| 专题列表           | /topic/list          | client/src/views/Topic.vue        | GET    | 无 |
+| 专题详情           | /topic/detail        | client/src/views/TopicDetail.vue  | GET    | id (int, 专题ID) |
+| 后台登录           | /login               | client/src/views/manage/AdminLogin.vue | POST | userName / password, 仅 `admin` 角色; 成功后响应头 `new-token` 携带凭证 |
+| 用户登录           | /user/login          | client/src/views/Login.vue        | POST   | userName(用户名或邮箱) / password |
+| 用户注册           | /user/register       | client/src/views/Login.vue        | POST   | userName(3-20 位) / email(选填) / password(6-32 位), 成功后直接登录 |
+| 当前用户           | /user/info           | 前台顶栏                          | GET    | 需登录, 返回含 `role` |
+| 退出登录           | /logout              | 管理后台顶栏                      | GET    | 需登录 |
+| 修改密码           | /changePassword      | 管理后台顶栏                      | POST   | password / newPassword, 需登录 |
 
-#### 2. 接口响应数据示例:
+### 2. 管理后台API
+
+`/api/manage/*` 全部需要管理员(`role = admin`)登录, 普通用户返回 403; 请求头携带登录凭证, 过期后由响应头 `new-token` 自动换发. 页面位于 `client/src/views/manage/`.
+
+| 分组      | 接口 | 说明 |
+| --------- | ---- | ---- |
+| 站点配置  | `GET /config/basic` · `POST /config/basic/update` · `GET /config/basic/reset` | 站点名称、域名、Logo、SEO、首页公告(`notice`)、维护开关 |
+| 海报      | `GET /banner/list` · `GET /banner/find` · `POST /banner/add` · `POST /banner/update` · `GET /banner/del` | 首页 Hero 轮播 |
+| 专题      | `GET /topic/list` · `GET /topic/find` · `POST /topic/add` · `POST /topic/update` · `GET /topic/del` | 专题合集 |
+| 用户      | `GET /user/info` | 当前登录用户 |
+| 采集站    | `GET /collect/list` · `GET /collect/find` · `POST /collect/test` · `POST /collect/add` · `POST /collect/update` · `POST /collect/change` · `GET /collect/del` · `GET /collect/options` | 资源站管理 |
+| 失效记录  | `GET /collect/record/list` · `GET /collect/record/retry` · `GET /collect/record/retry/all` · `GET /collect/record/clear/done` · `GET /collect/record/clear/all` | 采集失败重试 |
+| 定时任务  | `GET /cron/list` · `GET /cron/find` · `POST /cron/add` · `POST /cron/update` · `POST /cron/change` · `GET /cron/del` | Cron 任务 |
+| 采集执行  | `POST /spider/start` · `GET /spider/zero` · `GET /spider/clear` · `GET /spider/update/single` · `GET /spider/class/cover` | 开始采集、清库重采、单片更新、重置分类 |
+| 影片      | `POST /film/add` · `GET /film/search/list` · `GET /film/search/del` | 影片录入、检索、删除 |
+| 分类      | `GET /film/class/tree` · `GET /film/class/find` · `POST /film/class/update` · `GET /film/class/del` | 分类树 |
+| 文件      | `POST /file/upload` · `GET /file/del` · `GET /file/list` | 图片上传与图片墙 |
+
+#### 3. 接口响应数据示例:
+
+> 以下示例来自改造前的版本, 字段可能已有增减, 以实际接口返回为准.
 
 -  `/index` 首页数据
 

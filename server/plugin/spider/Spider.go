@@ -27,43 +27,67 @@ var spiderCore = &JsonCollect{}
 // ======================================================= 通用采集方法  =======================================================
 
 // CollectCategory 影视分类采集
-func CollectCategory(s *system.FilmSource) {
+func CollectCategory(s *system.FilmSource) error {
 	// 获取分类树形数据
 	categoryTree, err := spiderCore.GetCategoryTree(util.RequestInfo{Uri: s.Uri, Params: url.Values{}})
 	if err != nil {
 		log.Println("GetCategoryTree Error: ", err)
-		return
+		return fmt.Errorf("获取影视分类失败: %w", err)
 	}
-	// 保存 tree 到redis
-	err = system.SaveCategoryTree(categoryTree)
-	if err != nil {
+	// 保存分类树到 sys_config 表
+	if err = system.SaveCategoryTree(categoryTree); err != nil {
 		log.Println("SaveCategoryTree Error: ", err)
+		return fmt.Errorf("保存影视分类失败: %w", err)
 	}
+	return nil
 }
 
-// HandleCollectRefine 采集处理(改版, 新增分类筛选优化)
-func HandleCollectRefine(id string, h int) error {
+// HandleCollectRefine 采集处理(改版, 新增分类筛选优化), 同时登记采集进度
+func HandleCollectRefine(id string, h int) (err error) {
 	// 1. 首先通过ID获取对应采集站信息
 	s := system.FindCollectSourceById(id)
 	if s == nil {
 		log.Println("Cannot Find Collect Source Site")
-		return errors.New(" Cannot Find Collect Source Site ")
+		return errors.New("采集站信息不存在")
 	} else if !s.State {
 		log.Println(" The acquisition site was disabled ")
-		return errors.New(" The acquisition site was disabled ")
+		return errors.New("采集站已被禁用")
 	}
-	// 如果是主站点且状态为启用则先获取分类tree信息
-	if s.Grade == system.MasterCollect && s.State {
-		// 是否存在分类树信息, 不存在则获取
-		if !system.ExistsCategoryTree() {
-			CollectCategory(s)
+	if h == 0 {
+		log.Println("Params Collect time Exception !!!")
+		return errors.New("采集时长参数异常, 不能为 0")
+	}
+	// 同一站点同一时间只允许一个采集任务
+	if !startProgress(s.Id, s.Name, h) {
+		return errors.New("该站点已有采集任务正在执行")
+	}
+	defer func() {
+		// 防止采集过程中 panic 导致进度一直停留在执行中
+		if e := recover(); e != nil {
+			err = fmt.Errorf("采集任务异常终止: %v", e)
+		}
+		finishProgress(s.Id, err)
+		if err == nil {
+			log.Println("Spider Task Exercise Success")
+		}
+	}()
+	return handleCollect(s, h)
+}
+
+// handleCollect 执行采集站的具体采集流程
+func handleCollect(s *system.FilmSource, h int) error {
+	// 如果是主站点则先获取分类tree信息
+	if s.Grade == system.MasterCollect && !system.ExistsCategoryTree() {
+		setStage(s.Id, "获取影视分类")
+		if err := CollectCategory(s); err != nil {
+			return err
 		}
 	}
 	// 生成 RequestInfo
 	r := util.RequestInfo{Uri: s.Uri, Params: url.Values{}}
 	// 通过 采集时长 h 的不同来执行不同前置出处理方式
-	switch {
-	case h < 0:
+	if h < 0 {
+		setStage(s.Id, "清理旧数据")
 		// 采集时长为负数则先执行对应数据表的重置
 		if s.Grade == system.MasterCollect {
 			// 重置主站信息表
@@ -74,122 +98,59 @@ func HandleCollectRefine(id string, h int) error {
 			// 如果存在则删除表中对应的当前站点所有数据
 			system.DelSlaveInfoBySid(s.Id)
 		}
-	case h > 0:
+	} else {
 		// 如果采集时长是正常数值, 则设置参数 h
 		r.Params.Set("h", fmt.Sprint(h))
-	default:
-		log.Println("Params Collect time Exception !!!")
-		return errors.New(" Params Collect time Exception !!! ")
 	}
 	// 通过采集类型分别执行不同的采集方法
 	switch s.CollectType {
 	case system.CollectVideo:
-		// 采集视频资源 根据采集站类型进行不同逻辑
-		switch s.Grade {
-		case system.MasterCollect:
-			// 获取展示的分类切片信息
-			cl := system.GetRevealCategoryList()
-			for _, c := range cl {
-				// 获取分类采集页数
-				r.Params.Set("t", fmt.Sprint(c.Id))
-				pageCount, err := spiderCore.GetPageCount(r)
-				if err != nil {
-					// 如果第二次获取分页页数依旧获取失败则关闭当前采集任务
-					pageCount, err = spiderCore.GetPageCount(r)
-					if err != nil {
-						return err
-					}
-				}
-				// 如果采集源参数中采集间隔参数大于500ms,则使用单线程采集
-				if s.Interval > 500 {
-					// 少量数据不开启协程
-					for i := 1; i <= pageCount; i++ {
-						// 设置采集参数pg
-						r.Params.Set("pg", fmt.Sprint(i))
-						collectFilmRefine(s, r)
-						// 执行一次采集后休眠指定时长
-						time.Sleep(time.Duration(s.Interval) * time.Millisecond)
-					}
-				} else if pageCount <= config.MAXGoroutine*5 {
-					// 少量数据不开启协程
-					for i := 1; i <= pageCount; i++ {
-						r.Params.Set("pg", fmt.Sprint(i))
-						collectFilmRefine(s, r)
-					}
-				} else {
-					// 如果分页数量较大则开启协程
-					collectFilmMT(pageCount, s, r, collectFilmRefine)
-				}
+		// 本次任务使用的分类规则, 任务结束后移除缓存
+		cr := newCategoryResolver(s)
+		resolverCache.Store(s.Id, cr)
+		defer resolverCache.Delete(s.Id)
+		if cr.master && cr.matcher.Empty() {
+			return errors.New("本站还没有影视分类, 请先在该站点的「分类映射」中初始化本站分类")
+		}
+		if targets := cr.targets(); targets != nil {
+			// 已保存分类映射: 只逐个采集需要采集的分类, 不采集的分类不会发起请求
+			if len(targets) == 0 {
+				return errors.New("没有需要采集的分类, 请检查该站点的「分类映射」: 分类均被设为不采集, 或未对应到展示中的本站分类")
 			}
-		case system.SlaveCollect:
-			pageCount, err := spiderCore.GetPageCount(r)
-			if err != nil {
-				// 如果第二次获取分页页数依旧获取失败则关闭当前采集任务
-				pageCount, err = spiderCore.GetPageCount(r)
-				if err != nil {
+			for _, t := range targets {
+				setStage(s.Id, fmt.Sprintf("采集分类「%s」", t.Name))
+				r.Params.Set("t", fmt.Sprint(t.RemoteId))
+				if err := collectPages(s, r); err != nil {
 					return err
 				}
 			}
-			// 如果采集源参数中采集间隔参数大于500ms,则使用单线程采集
-			if s.Interval > 500 {
-				// 少量数据不开启协程
-				for i := 1; i <= pageCount; i++ {
-					// 设置采集参数pg
-					r.Params.Set("pg", fmt.Sprint(i))
-					collectFilmRefine(s, r)
-					// 执行一次采集后休眠指定时长
-					time.Sleep(time.Duration(s.Interval) * time.Millisecond)
-				}
-			} else if pageCount <= config.MAXGoroutine*5 {
-				// 少量数据不开启协程
-				for i := 1; i <= pageCount; i++ {
-					r.Params.Set("pg", fmt.Sprint(i))
-					collectFilmRefine(s, r)
-				}
-			} else {
-				// 如果分页数量较大则开启协程
-				collectFilmMT(pageCount, s, r, collectFilmRefine)
+		} else {
+			// 未保存分类映射: 不按分类采集全部影片, 主站点按分类名称自动匹配本站分类, 匹配不到的影片跳过
+			setStage(s.Id, "采集影片")
+			if err := collectPages(s, r); err != nil {
+				return err
 			}
 		}
 
 		// 视频数据采集完成后 对暂存数据进行处理和优化
 		if s.Grade == system.MasterCollect {
-			// 如果采集时长为负, (全量采集), 则在数据采集完成后为search表添加索引
-			switch {
-			case h < 0:
-				// 全量采集时进行数据同步以及添加索引(仅保存)
-				system.SyncMovieDetail(s.Id, s.Grade, 0)
+			// 全量采集时补全数据表索引
+			if h < 0 {
+				setStage(s.Id, "补全数据索引")
 				system.AddSearchIndex()
 				system.AddMovieDetailIndex()
-			case h < 169:
-				// 一周内的数据等待定时任务同步, search表需要进行数据同步
-				break
-			case h > 720 && h < 8760:
-				// 一月 < h < 一年, 执行redis同步更新
-				system.SyncMovieDetail(s.Id, s.Grade, 1)
-			default:
-				log.Println("采集内容过多,建议重新进行全量采集或减少采集时长的数值 !!!")
 			}
 			// 开启图片同步
 			if s.SyncPictures {
+				setStage(s.Id, "同步图片")
 				system.SyncFilmPicture()
 			}
-			// 每次成功执行完都清理redis中的相关API接口数据缓存
+			// 每次成功执行完都清理API接口数据缓存
 			ClearCache()
 		} else if s.Grade == system.SlaveCollect {
-			switch {
-			case h < 0:
-				// 如果采集时长为负, (全量采集), 则在数据采集完成后为search表添加索引
-				system.SyncMovieDetail(s.Id, s.Grade, 0)
+			if h < 0 {
+				setStage(s.Id, "补全数据索引")
 				system.AddSlaveMovieInfoIndex()
-			case h < 169:
-				// 只更新 search 表的内容,从属站点无需处理
-				break
-			case h > 720 && h < 8760:
-				// 一月 < h < 一年, 执行redis同步更新
-				system.SyncMovieDetail(s.Id, s.Grade, 1)
-			default:
-				log.Println("采集内容过多,建议重新进行全量采集或减少采集时长的数值 !!!")
 			}
 		}
 
@@ -197,7 +158,37 @@ func HandleCollectRefine(id string, h int) error {
 		log.Println("暂未开放此采集功能!!!")
 		return errors.New("暂未开放此采集功能")
 	}
-	log.Println("Spider Task Exercise Success")
+	return nil
+}
+
+// collectPages 获取分页数后逐页采集, 页数获取失败时重试一次
+func collectPages(s *system.FilmSource, r util.RequestInfo) error {
+	pageCount, err := spiderCore.GetPageCount(r)
+	if err != nil {
+		// 如果第二次获取分页页数依旧获取失败则关闭当前采集任务
+		if pageCount, err = spiderCore.GetPageCount(r); err != nil {
+			return fmt.Errorf("获取分页信息失败: %w", err)
+		}
+	}
+	addTotal(s.Id, pageCount)
+	switch {
+	case s.Interval > 500:
+		// 如果采集源参数中采集间隔参数大于500ms,则使用单线程采集, 每页之间休眠指定时长
+		for i := 1; i <= pageCount; i++ {
+			r.Params.Set("pg", fmt.Sprint(i))
+			collectFilmRefine(s, r)
+			time.Sleep(time.Duration(s.Interval) * time.Millisecond)
+		}
+	case pageCount <= config.MAXGoroutine*5:
+		// 少量数据不开启协程
+		for i := 1; i <= pageCount; i++ {
+			r.Params.Set("pg", fmt.Sprint(i))
+			collectFilmRefine(s, r)
+		}
+	default:
+		// 如果分页数量较大则开启协程
+		collectFilmMT(pageCount, s, r, collectFilmRefine)
+	}
 	return nil
 }
 
@@ -208,7 +199,12 @@ func collectFilmRefine(s *system.FilmSource, r util.RequestInfo) {
 	list, err := spiderCore.GetFilmDetail(r)
 	// 获取采集时长信息
 	h, _ := strconv.Atoi(r.Params.Get("h"))
-	if err != nil || len(list) <= 0 {
+	if err == nil && len(list) <= 0 {
+		err = errors.New("采集站返回的影片数据为空")
+	}
+	// 记录当前分页的采集结果, 用于进度展示
+	pageDone(s.Id, err)
+	if err != nil {
 		// 添加采集失败记录
 		//uri := fmt.Sprintf("%s?%s", r.Uri, r.Params.Encode())
 		//  h < 2 时会被定时任务覆盖,因此不做处理0
@@ -219,28 +215,32 @@ func collectFilmRefine(s *system.FilmSource, r util.RequestInfo) {
 		}
 		return
 	}
+	// 按分类映射过滤影片, 主站点同时改写为本站分类
+	list, dropped := resolverFor(s).filter(list)
+	addSkipped(s.Id, dropped)
+	if len(list) == 0 {
+		return
+	}
 	// 通过采集站 Grade 类型, 执行不同的存储逻辑
 	switch s.Grade {
 	case system.MasterCollect:
-		// 将数据缓存到redis中
-		if err = system.MovieDetailCache(list); err != nil {
+		// 影片详情直接写入数据表, 已存在则更新
+		if err = system.UpsertMovieDetails(list); err != nil {
 			log.Println("SaveDetails Error: ", err)
 		}
-		// 如果采集数据为主站点, 且采集时长小于168 (定时任务更新时需要同步更新search检索信息)
-		if h > 0 && h <= 168 {
-			if err := system.BatchSaveOrUpdate(list); err != nil {
-				log.Println("BatchSaveOrUpdate Search Error: ", err)
-			}
+		// 同步更新影片检索信息
+		if err = system.BatchSaveOrUpdate(list); err != nil {
+			log.Println("BatchSaveOrUpdate Search Error: ", err)
 		}
-		// 如果主站点开启了图片同步, 则将图片url以及对应的mid存入ZSet集合中
+		// 如果主站点开启了图片同步, 则记录待同步的图片信息
 		if s.SyncPictures {
 			if err = system.SaveVirtualPic(conver.ConvertVirtualPicture(list)); err != nil {
 				log.Println("SaveVirtualPic Error: ", err)
 			}
 		}
 	case system.SlaveCollect:
-		// 将采集数据缓存到redis中
-		if err = system.SlaveDetailCache(s.Id, list); err != nil {
+		// 附属站点仅保存播放地址信息
+		if err = system.UpdateSitePlayList(s.Id, list); err != nil {
 			log.Println("SaveDetails Error: ", err)
 		}
 	}
@@ -360,10 +360,15 @@ func collectFilmById(ids string, s *system.FilmSource) {
 		log.Println("GetMovieDetail Error: ", err)
 		return
 	}
+	// 按分类映射改写分类, 被设为不采集或未对应本站分类的影片不更新
+	if list, _ = resolverFor(s).filter(list); len(list) == 0 {
+		log.Println("CollectSingleFilm: 影片所属分类未映射或已设为不采集")
+		return
+	}
 	// 通过采集站 Grade 类型, 执行不同的存储逻辑
 	switch s.Grade {
 	case system.MasterCollect:
-		// 主站点 	保存完整影片详情信息到 redis 和 mysql 中
+		// 主站点 	保存完整影片详情及检索信息到数据库
 		if err = system.SaveDetail(list[0]); err != nil {
 			log.Println("SaveDetails Error: ", err)
 		}
@@ -374,7 +379,7 @@ func collectFilmById(ids string, s *system.FilmSource) {
 			}
 		}
 	case system.SlaveCollect:
-		// 附属站点	仅保存影片播放信息到redis
+		// 附属站点	仅保存影片播放信息到 slave_infos 表
 		if err = system.UpdateSitePlayList(s.Id, list); err != nil {
 			log.Println("SaveDetails Error: ", err)
 		}
@@ -661,15 +666,10 @@ func FullRecoverSpider() {
 
 }
 
-// FullSyncMovieDetail 同步全部redis中的影片信息
+// FullSyncMovieDetail 同步全部采集数据
+// 采集数据现已直接写入数据库, 该方法仅保留用于任务类型兼容
 func FullSyncMovieDetail() {
-	// 获取采集站信息列表
-	for _, s := range system.GetCollectSourceList() {
-		// 如果当前站点为启用状态 则执行当前站点的影片信息同步
-		if s.State {
-			system.SyncMovieDetail(s.Id, s.Grade, 1)
-		}
-	}
+	log.Println("FullSyncMovieDetail: collect data is written directly to database, nothing to sync")
 }
 
 // ======================================================= 公共方法  =======================================================

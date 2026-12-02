@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"log"
 	"server/config"
-	"server/plugin/db"
 )
 
 // Category 分类信息
@@ -26,24 +25,28 @@ type CategoryTree struct {
 // SaveCategoryTree 保存影片分类信息
 func SaveCategoryTree(tree *CategoryTree) error {
 	data, _ := json.Marshal(tree)
-	return db.Rdb.Set(db.Cxt, config.CategoryTreeKey, data, config.FilmExpired).Err()
+	return KVSet(config.CategoryTreeKey, string(data), config.FilmExpired)
 }
 
 // GetCategoryTree 获取影片分类信息
 func GetCategoryTree() CategoryTree {
-	data := db.Rdb.Get(db.Cxt, config.CategoryTreeKey).Val()
 	tree := CategoryTree{}
-	_ = json.Unmarshal([]byte(data), &tree)
+	data := KVGet(config.CategoryTreeKey)
+	if len(data) > 0 {
+		if err := json.Unmarshal([]byte(data), &tree); err != nil {
+			log.Println("GetCategoryTree Error: ", err)
+		}
+	}
+	// 保证根节点存在, 避免调用方访问空指针
+	if tree.Category == nil {
+		tree.Category = &Category{Id: 0, Pid: -1, Name: "分类信息", Show: true}
+	}
 	return tree
 }
 
 // ExistsCategoryTree 查询分类信息是否存在
 func ExistsCategoryTree() bool {
-	exists, err := db.Rdb.Exists(db.Cxt, config.CategoryTreeKey).Result()
-	if err != nil {
-		log.Println("ExistsCategoryTree Error", err)
-	}
-	return exists == 1
+	return KVExists(config.CategoryTreeKey)
 }
 
 // GetChildrenTree 根据影片Id获取对应分类的子分类信息
@@ -62,12 +65,8 @@ func GetChildrenTree(id int64) []*CategoryTree {
 func GetRevealCategoryList() []*CategoryTree {
 	// 初始化分类信息切片
 	var cl []*CategoryTree
-	var tree CategoryTree
-	// 从redis获取分类信息树
-	data := db.Rdb.Get(db.Cxt, config.CategoryTreeKey).Val()
-	_ = json.Unmarshal([]byte(data), &tree)
 	// 迭代分类树信息, 将show=true的二级分类信息添加到cl切片中
-	for _, t := range tree.Children {
+	for _, t := range GetCategoryTree().Children {
 		if t.Show {
 			for _, c := range t.Children {
 				if c.Show {

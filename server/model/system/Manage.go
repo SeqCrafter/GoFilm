@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"log"
 	"server/config"
-	"server/plugin/db"
 	"sort"
 )
 
@@ -15,6 +14,7 @@ type BasicConfig struct {
 	Logo     string `json:"logo"`     // 网站logo
 	Keyword  string `json:"keyword"`  // seo关键字
 	Describe string `json:"describe"` // 网站描述信息
+	Notice   string `json:"notice"`   // 首页滚动公告, 为空时前台显示默认欢迎语
 	State    bool   `json:"state"`    // 网站状态 开启 || 关闭
 	Hint     string `json:"hint"`     // 网站关闭提示
 }
@@ -44,18 +44,21 @@ func (bl Banners) Swap(i, j int) {
 	bl[i], bl[j] = bl[j], bl[i]
 }
 
-// ------------------------------------------------------ Redis ------------------------------------------------------
+// ------------------------------------------------------ 系统配置 ------------------------------------------------------
 
 // SaveSiteBasic 保存网站基本配置信息
 func SaveSiteBasic(c BasicConfig) error {
 	data, _ := json.Marshal(c)
-	return db.Rdb.Set(db.Cxt, config.SiteConfigBasic, data, config.ManageConfigExpired).Err()
+	return KVSet(config.SiteConfigBasic, string(data), config.ManageConfigExpired)
 }
 
 // GetSiteBasic 获取网站基本配置信息
 func GetSiteBasic() BasicConfig {
 	c := BasicConfig{}
-	data := db.Rdb.Get(db.Cxt, config.SiteConfigBasic).Val()
+	data := KVGet(config.SiteConfigBasic)
+	if len(data) <= 0 {
+		return c
+	}
 	if err := json.Unmarshal([]byte(data), &c); err != nil {
 		log.Println("GetSiteBasic Err", err)
 	}
@@ -65,7 +68,10 @@ func GetSiteBasic() BasicConfig {
 // GetBanners 获取轮播配置信息
 func GetBanners() Banners {
 	var bl Banners
-	data := db.Rdb.Get(db.Cxt, config.BannersKey).Val()
+	data := KVGet(config.BannersKey)
+	if len(data) <= 0 {
+		return bl
+	}
 	if err := json.Unmarshal([]byte(data), &bl); err != nil {
 		log.Println("Get Banners Error", err)
 	}
@@ -77,5 +83,5 @@ func GetBanners() Banners {
 // SaveBanners 保存轮播配置信息
 func SaveBanners(bl Banners) error {
 	data, _ := json.Marshal(bl)
-	return db.Rdb.Set(db.Cxt, config.BannersKey, data, config.ManageConfigExpired).Err()
+	return KVSet(config.BannersKey, string(data), config.ManageConfigExpired)
 }

@@ -1,0 +1,93 @@
+/* ---------------------------------------------------------------
+   管理后台页面公共布局 (随后台路由按需加载)
+   --------------------------------------------------------------- */
+
+/* 筛选条: 自适应网格 */
+.admin-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: .65rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.admin-filters .is-wide {
+    grid-column: span 2;
+}
+
+.admin-filters__actions {
+    display: flex;
+    gap: .5rem;
+}
+
+/* 表格下方操作区 */
+.admin-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+.admin-toolbar__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+/* 表格行内的操作按钮 */
+.admin-actions {
+    display: inline-flex;
+    gap: .35rem;
+}
+
+/* 表单两列网格 */
+.admin-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .95rem 1.5rem;
+}
+
+.admin-form > .ui-field + .ui-field {
+    margin-top: 0;
+}
+
+.admin-form .is-full {
+    grid-column: 1 / -1;
+}
+
+.admin-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+}
+
+/* 输入框 + 上传按钮并排 */
+.admin-inline {
+    display: flex;
+    gap: .5rem;
+    width: 100%;
+}
+
+.admin-inline > .ui-control {
+    flex: 1 1 auto;
+}
+
+/* 缩略图 */
+.admin-thumb {
+    display: block;
+    border-radius: var(--r-xs);
+    background: var(--surface-2);
+    object-fit: cover;
+    cursor: zoom-in;
+}
+
+@media (max-width: 720px) {
+    .admin-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-filters .is-wide {
+        grid-column: auto;
+    }
+}

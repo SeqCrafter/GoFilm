@@ -26,25 +26,31 @@ func AuthToken() gin.HandlerFunc {
 		}
 		// 解析token中的信息
 		uc, err := system.ParseToken(authToken)
-		// 从Redis中获取对应的token是否存在, 如果存在则刷新token
+		// 签名错误等无法解析的 token 直接清退(过期 token 仍会带回 claims, 交给后面换发)
+		if uc == nil || (err != nil && !errors.Is(err, jwt.ErrTokenExpired)) {
+			system.CustomResult(http.StatusUnauthorized, system.SUCCESS, nil, "身份验证信息无效,请重新登录", c)
+			c.Abort()
+			return
+		}
+		// 从 user_tokens 表中获取该用户当前有效的 token
 		t := system.GetUserTokenById(uc.UserID)
-		// 如果 redis中获取的token为空则登录已过期需重新登录
+		// 表中没有 token 说明已登出或登录已过期, 需重新登录
 		if len(t) <= 0 {
 			system.CustomResult(http.StatusUnauthorized, system.SUCCESS, nil, "身份验证信息已失效,请重新登录!!!", c)
 			c.Abort()
 			return
 		}
-		// 如果redis中存在对应token, 校验authToken是否与redis中的一致
+		// 表中存在 token 时, 校验 authToken 是否与表中记录一致(单点登录)
 		if t != authToken {
 			// 如果不一致则证明authToken已经失效或在其他地方登录, 则需要重新登录
 			system.CustomResult(http.StatusUnauthorized, system.SUCCESS, nil, "账号在其它设备登录,身份验证信息失效,请重新登录!!!", c)
 			c.Abort()
 			return
 		} else if err != nil && errors.Is(err, jwt.ErrTokenExpired) {
-			// 如果token已经过期,且redis中的token与authToken 相同则更新 token
+			// 如果 token 已经过期, 且与表中记录一致, 则换发新 token
 			// 生成新token
 			newToken, _ := system.GenToken(uc.UserID, uc.UserName)
-			// 将新token同步到redis中
+			// 将新 token 写回 user_tokens 表
 			_ = system.SaveUserToken(newToken, uc.UserID)
 			// 解析出新的 UserClaims
 			uc, _ = system.ParseToken(newToken)
@@ -54,4 +60,23 @@ func AuthToken() gin.HandlerFunc {
 		c.Set(config.AuthUserClaims, uc)
 		c.Next()
 	}
+}
+
+// AdminOnly 管理员权限校验, 需挂在 AuthToken 之后
+func AdminOnly() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		v, ok := c.Get(config.AuthUserClaims)
+		uc, _ := v.(*system.UserClaims)
+		if !ok || uc == nil || !isAdmin(uc.UserID) {
+			system.CustomResult(http.StatusForbidden, system.FAILED, nil, "无后台管理权限", c)
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func isAdmin(id uint) bool {
+	u := system.GetUserById(id)
+	return u.ID != 0 && u.Role == system.RoleAdmin
 }

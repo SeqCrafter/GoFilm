@@ -1,0 +1,169 @@
+/* ---------------------------------------------------------------
+   设计变量 (取自 tvfans.top 暖米色 + 金色强调色体系)
+   --------------------------------------------------------------- */
+:root {
+    /* 背景与表面 */
+    --bg: #FAF7F1;
+    --bg-elevated: #FFFDF9;
+    --surface: #F4EFE7;
+    --surface-2: #ECE5DA;
+    --surface-3: #E0D7CA;
+
+    /* 文字 */
+    --fg: #1C1814;
+    --fg-muted: #4A4238;
+    --fg-subtle: #685F54;
+    --fg-faint: #8E8476;
+
+    /* 描边 */
+    --line: rgba(28, 24, 20, .10);
+    --line-strong: rgba(28, 24, 20, .18);
+
+    /* 强调色 */
+    --accent: #9C7018;
+    --accent-strong: #805A0E;
+    --accent-ink: #FFFAEE;
+    --glow: #C49232;
+    --glow-rgb: 196 146 50; /* 与 --glow 同色, 供 rgb(var(--glow-rgb) / a) 透明度写法使用 */
+
+    /* 语义色 */
+    --success: #147650;
+    --warning: #9E6406;
+    --danger: #B82E1C;
+    --info: #2060B8;
+
+    /* 其他 */
+    --shadow-color: 80 60 30;
+    --scrim: #1C1814;
+
+    /* 圆角 */
+    --r-xs: .375rem;
+    --r-sm: .625rem;
+    --r-md: .875rem;
+    --r-lg: 1.25rem;
+    --r-xl: 1.75rem;
+    --r-2xl: 2.25rem;
+    --r-full: 999px;
+
+    /* 字体 */
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", -apple-system,
+        BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    --font-display: "Noto Serif SC Variable", "Noto Serif SC", "Songti SC", "Source Han Serif SC", serif;
+
+    /* 阴影 */
+    --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / .06);
+    --shadow-md: 0 8px 24px -12px rgb(var(--shadow-color) / .28);
+    --shadow-lg: 0 24px 60px -28px rgb(var(--shadow-color) / .38);
+    --shadow-glow: 0 10px 28px -14px rgb(var(--glow-rgb) / .65);
+
+    /* 布局 */
+    --shell-max: 1440px;
+    --shell-pad: clamp(1rem, 3.2vw, 2.75rem);
+    --space-section: clamp(3.5rem, 7vw, 5.5rem);
+    --header-h: 60px;
+
+    /* 动效 */
+    --ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* 暗色主题 */
+[data-mode="dark"] {
+    --bg: #090807;
+    --bg-elevated: #12100D;
+    --surface: #161310;
+    --surface-2: #1E1A16;
+    --surface-3: #2A241D;
+
+    --fg: #F2EADE;
+    --fg-muted: #C9BFB0;
+    --fg-subtle: #9C9284;
+    --fg-faint: #6E655A;
+
+    --line: rgba(242, 234, 222, .10);
+    --line-strong: rgba(242, 234, 222, .18);
+
+    --accent: #D6AC52;
+    --accent-strong: #E7C275;
+    --accent-ink: #1B1408;
+    --glow: #D6AC52;
+    --glow-rgb: 214 172 82;
+
+    --shadow-color: 0 0 0;
+}
+
+/* ---------------------------------------------------------------
+   通用排版工具类
+   --------------------------------------------------------------- */
+.display-xl {
+    font-family: var(--font-display);
+    font-size: clamp(2.4rem, 6.2vw, 5.4rem);
+    font-weight: 600;
+    line-height: 1.02;
+    letter-spacing: -.01em;
+    margin: 0;
+}
+
+.display-md {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -.01em;
+    margin: 0;
+}
+
+.serif {
+    font-family: var(--font-display);
+}
+
+/* 小节英文标签 */
+.eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.eyebrow::before {
+    content: "";
+    display: block;
+    width: 24px;
+    height: 1px;
+    background: currentColor;
+    opacity: .6;
+}
+
+.muted {
+    color: var(--fg-muted);
+}
+
+.subtle {
+    color: var(--fg-subtle);
+}
+
+/* 单行/多行省略 */
+.line-1 {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.line-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.line-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}

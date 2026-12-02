@@ -1,0 +1,198 @@
+package system
+
+import (
+	"fmt"
+	"log"
+	"regexp"
+	"server/config"
+	"server/plugin/db"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+/*
+	SearchTag 影片检索标签
+	原项目使用 redis 的 ZSet 存储剧情, 地区, 语言等检索标签并按出现次数排序, 现统一落地到数据表
+*/
+
+// SearchTag 检索标签
+type SearchTag struct {
+	Id    int64   `gorm:"primaryKey" json:"id"`
+	Pid   int64   `gorm:"uniqueIndex:idx_tag_pid_kind_value;not null" json:"pid"`           // 一级分类ID
+	Kind  string  `gorm:"uniqueIndex:idx_tag_pid_kind_value;size:32;not null" json:"kind"`  // 标签类型 Plot|Area|Language
+	Name  string  `gorm:"size:64" json:"name"`                                              // 展示名称
+	Value string  `gorm:"uniqueIndex:idx_tag_pid_kind_value;size:64;not null" json:"value"` // 标签取值
+	Score float64 `gorm:"index" json:"score"`                                               // 出现次数, 用于排序
+}
+
+// TableName 设置表名
+func (st *SearchTag) TableName() string {
+	return config.SearchTagTableName
+}
+
+// CreateSearchTagTable 创建检索标签表
+func CreateSearchTagTable() {
+	if !db.Mdb.Migrator().HasTable(&SearchTag{}) {
+		if err := db.Mdb.AutoMigrate(&SearchTag{}); err != nil {
+			log.Println("Create Table SearchTag Failed: ", err)
+		}
+	}
+}
+
+// searchTagTitle 检索标签类型与标题
+var searchTagTitle = map[string]string{
+	"Category": "类型",
+	"Plot":     "剧情",
+	"Area":     "地区",
+	"Language": "语言",
+	"Year":     "年份",
+	"Initial":  "首字母",
+	"Sort":     "排序",
+}
+
+// SaveSearchTag 记录单部影片的检索标签, 已存在的标签分值加一
+func SaveSearchTag(search SearchInfo) {
+	if search.Pid <= 0 {
+		return
+	}
+	HandleSearchTags(search.Pid, "Plot", search.ClassTag)
+	HandleSearchTags(search.Pid, "Area", search.Area)
+	HandleSearchTags(search.Pid, "Language", search.Language)
+}
+
+// BatchHandleSearchTag 批量记录影片检索标签
+func BatchHandleSearchTag(infos ...SearchInfo) {
+	for _, info := range infos {
+		SaveSearchTag(info)
+	}
+}
+
+// HandleSearchTags 拆分标签字符串并按分值累加
+func HandleSearchTags(pid int64, kind, preTags string) {
+	// 先处理字符串中的空白符
+	preTags = regexp.MustCompile(`[\s\n\r]+`).ReplaceAllString(preTags, "")
+	if len(preTags) <= 0 {
+		return
+	}
+	sep := ""
+	switch {
+	case strings.Contains(preTags, "/"):
+		sep = "/"
+	case strings.Contains(preTags, ","):
+		sep = ","
+	case strings.Contains(preTags, "，"):
+		sep = "，"
+	case strings.Contains(preTags, "、"):
+		sep = "、"
+	}
+	if sep == "" {
+		AddSearchTagScore(pid, kind, preTags)
+		return
+	}
+	for _, t := range strings.Split(preTags, sep) {
+		AddSearchTagScore(pid, kind, t)
+	}
+}
+
+// AddSearchTagScore 标签分值累加, 不存在则新增
+func AddSearchTagScore(pid int64, kind, value string) {
+	value = strings.TrimSpace(value)
+	if len(value) <= 0 {
+		return
+	}
+	tag := SearchTag{Pid: pid, Kind: kind, Name: value, Value: value, Score: 1}
+	err := db.Mdb.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "pid"}, {Name: "kind"}, {Name: "value"}},
+		// sqlite 与 postgres 均可使用列引用的自增写法
+		DoUpdates: clause.Assignments(map[string]interface{}{
+			"score": gorm.Expr("score + 1"),
+			"name":  tag.Name,
+		}),
+	}).Create(&tag).Error
+	if err != nil {
+		log.Println("Save SearchTag Failed: ", err)
+	}
+}
+
+// GetTagsByTitle 返回指定分类与标签类型下的标签取值
+func GetTagsByTitle(pid int64, t string) []string {
+	var tags []string
+	switch t {
+	case "Category":
+		for _, c := range GetChildrenTree(pid) {
+			if c.Show {
+				tags = append(tags, fmt.Sprintf("%s:%d", c.Name, c.Id))
+			}
+		}
+	case "Plot", "Area", "Language":
+		limit := map[string]int{"Plot": 11, "Area": 12, "Language": 7}[t]
+		var sl []SearchTag
+		db.Mdb.Where("pid = ? AND kind = ?", pid, t).Order("score DESC, id ASC").Limit(limit).Find(&sl)
+		for _, s := range sl {
+			tags = append(tags, fmt.Sprintf("%s:%s", s.Name, s.Value))
+		}
+	case "Year":
+		currentYear := time.Now().Year()
+		for i := 0; i < 12; i++ {
+			tags = append(tags, fmt.Sprintf("%d:%d", currentYear-i, currentYear-i))
+		}
+	case "Initial":
+		for i := 65; i <= 90; i++ {
+			tags = append(tags, fmt.Sprintf("%c:%c", i, i))
+		}
+	case "Sort":
+		tags = []string{"时间排序:update_stamp", "人气排序:hits", "评分排序:score", "最新上映:release_stamp"}
+	}
+	return tags
+}
+
+// GetSearchTag 通过影片分类 Pid 返回对应分类的tag信息
+func GetSearchTag(pid int64) map[string]interface{} {
+	res := make(map[string]interface{})
+	res["titles"] = searchTagTitle
+	tagMap := make(map[string]interface{})
+	for t := range searchTagTitle {
+		tagMap[t] = HandleTagStr(t, GetTagsByTitle(pid, t)...)
+	}
+	res["tags"] = tagMap
+	res["sortList"] = []string{"Category", "Plot", "Area", "Language", "Year", "Sort"}
+	return res
+}
+
+// GetSearchOptions 获取全部影片的检索标签信息
+func GetSearchOptions(pid int64) map[string]interface{} {
+	tagMap := make(map[string]interface{})
+	for _, t := range []string{"Plot", "Area", "Language", "Year"} {
+		tagMap[t] = HandleTagStr(t, GetTagsByTitle(pid, t)...)
+	}
+	return tagMap
+}
+
+// HandleTagStr 处理tag数据格式
+func HandleTagStr(title string, tags ...string) []map[string]string {
+	var r []map[string]string
+	if !strings.EqualFold(title, "Sort") {
+		r = append(r, map[string]string{
+			"Name":  "全部",
+			"Value": "",
+		})
+	}
+	for _, t := range tags {
+		if sl := strings.Split(t, ":"); len(sl) > 1 {
+			r = append(r, map[string]string{
+				"Name":  sl[0],
+				"Value": sl[1],
+			})
+		}
+	}
+	if !strings.EqualFold(title, "Sort") && !strings.EqualFold(title, "Year") && !strings.EqualFold(title, "Category") {
+		r = append(r, map[string]string{
+			"Name":  "其它",
+			"Value": "其它",
+		})
+	}
+	return r
+}

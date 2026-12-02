@@ -6,6 +6,7 @@ import (
 	"server/config"
 	"server/logic"
 	"server/model/system"
+	"server/plugin/spider"
 	"strconv"
 )
 
@@ -50,7 +51,10 @@ func StarSpider(c *gin.Context) {
 			return
 		}
 		// 执行批量采集
-		logic.SL.BatchCollect(cp.Time, cp.Ids)
+		if err := logic.SL.BatchCollect(cp.Time, cp.Ids); err != nil {
+			system.Failed(fmt.Sprint("批量采集开启失败: ", err.Error()), c)
+			return
+		}
 	} else {
 		if len(cp.Id) <= 0 {
 			system.Failed("批量采集开启失败, 资源站Id获取失败", c)
@@ -100,7 +104,21 @@ func CoverFilmClass(c *gin.Context) {
 		system.Failed(err.Error(), c)
 		return
 	}
-	system.SuccessOnlyMsg("影视分类信息重置成功, 请稍等片刻后刷新页面", c)
+	system.SuccessOnlyMsg("影视分类信息重置成功", c)
+}
+
+// SpiderProgress 获取采集任务进度
+func SpiderProgress(c *gin.Context) {
+	system.Success(logic.SL.CollectProgress(), "采集进度获取成功", c)
+}
+
+// SpiderProgressDel 移除已结束的采集任务进度
+func SpiderProgressDel(c *gin.Context) {
+	if err := spider.RemoveProgress(c.Query("id")); err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.SuccessOnlyMsg("已移除", c)
 }
 
 // DirectedSpider 采集指定的影片
