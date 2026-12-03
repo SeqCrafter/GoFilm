@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 	"gorm.io/gorm/schema"
 )
 
@@ -157,6 +159,41 @@ func TestActivityHistoryUpsertClearAndIsolation(t *testing.T) {
 	}
 	if found != nil {
 		t.Fatal("history was not cleared")
+	}
+}
+
+func TestActivityFindHistoryMissingDoesNotLogError(t *testing.T) {
+	setupActivityTestDB(t)
+	var output bytes.Buffer
+	db.Mdb = db.Mdb.Session(&gorm.Session{Logger: logger.New(log.New(&output, "", 0), logger.Config{
+		LogLevel: logger.Warn,
+	})})
+
+	found, err := logic.AL.FindHistory(11, 1001)
+	if err != nil || found != nil {
+		t.Fatalf("missing history: found=%+v err=%v", found, err)
+	}
+	if strings.Contains(output.String(), "record not found") {
+		t.Fatalf("missing history logged as an error: %s", output.String())
+	}
+
+	if _, err := logic.AL.UpsertHistory(11, 1001, "default", 1, "第二集", 25, 100); err != nil {
+		t.Fatal(err)
+	}
+	found, err = logic.AL.FindHistory(11, 1001)
+	if err != nil || found == nil || found.Progress != 25 || found.EpisodeIndex != 1 {
+		t.Fatalf("existing history: found=%+v err=%v", found, err)
+	}
+	if other, err := logic.AL.FindHistory(12, 1001); err != nil || other != nil {
+		t.Fatalf("history isolation: found=%+v err=%v", other, err)
+	}
+
+	// 仅正常空结果不报错，真实数据库故障仍必须向调用方返回。
+	if err := db.Mdb.Migrator().DropTable(&system.WatchHistory{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := logic.AL.FindHistory(11, 1001); err == nil {
+		t.Fatal("database error was suppressed")
 	}
 }
 

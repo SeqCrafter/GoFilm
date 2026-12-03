@@ -8,7 +8,8 @@ test('智能地址及签名参数恰好编码一次', () => {
   assert.equal(result.origin, JULIANG_PLAYER_ORIGINS[0])
   assert.equal(result.pathname, '/parse')
   assert.equal(result.searchParams.get('url'), source)
-  assert.equal(result.searchParams.size, 1)
+  assert.equal(result.searchParams.get('autoplay'), '1')
+  assert.equal(result.searchParams.size, 2)
 })
 
 test('jlplayer 完整页面不重复解析或替换片源域名', () => {

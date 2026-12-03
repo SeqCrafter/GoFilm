@@ -19,10 +19,12 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -tags timetzdata -ldflags="-s -w" -o /out/gofilm .
 
-FROM caddy:2-alpine
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates curl tzdata
 WORKDIR /app
-COPY --from=web /build/dist/ /srv/
+COPY --from=web /build/dist/ /app/static/web/
 COPY --from=backend /out/gofilm /usr/local/bin/gofilm
-COPY Caddyfile /etc/caddy/Caddyfile
-ENV TZ=Asia/Shanghai
-CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+ENV TZ=Asia/Shanghai \
+    STATIC_DIR=/app/static/web
+EXPOSE 3601
+CMD ["/usr/local/bin/gofilm"]

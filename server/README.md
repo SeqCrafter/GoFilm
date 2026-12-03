@@ -107,7 +107,7 @@ DB_DSN="postgres://gofilm:gofilm@127.0.0.1:5432/gofilm?sslmode=disable&TimeZone=
 go run ./main.go
 ```
 
-Compose 部署由 Caddy 托管前端并反代 `/api`。单独运行 Go 服务时，可通过 `STATIC_DIR` 指定要托管的前端构建目录。
+Compose 仅启动 app 和 PostgreSQL，Go 服务通过 `STATIC_DIR=/app/static/web` 直接托管前端和 `/api`，默认暴露到宿主机 `127.0.0.1:3601`，供服务器已有的反向代理使用。单独运行 Go 服务时，也可通过 `STATIC_DIR` 指定前端构建目录。
 
 
 

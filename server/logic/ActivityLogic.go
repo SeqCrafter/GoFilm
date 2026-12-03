@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -288,11 +287,13 @@ func (a *ActivityLogic) FindHistory(userID uint, mid int64) (*system.HistoryInfo
 		return nil, err
 	}
 	var item system.WatchHistory
-	if err := db.Mdb.Where("user_id = ? AND mid = ?", userID, mid).First(&item).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
+	// 没有观看历史是正常状态，使用 Find 避免 First 产生 record not found 日志。
+	result := db.Mdb.Where("user_id = ? AND mid = ?", userID, mid).Limit(1).Find(&item)
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return nil, nil
 	}
 	return &system.HistoryInfo{WatchHistory: item, Movie: system.GetBasicInfoByMid(mid)}, nil
 }

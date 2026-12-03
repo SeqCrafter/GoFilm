@@ -1,6 +1,6 @@
 <template>
   <section class="hero shell" aria-label="精选影片">
-    <div class="hero__stage" data-mode="dark" @mouseenter="paused = true" @mouseleave="paused = false" @focusin="paused = true" @focusout="paused = false">
+    <div class="hero__stage" @mouseenter="paused = true" @mouseleave="paused = false" @focusin="paused = true" @focusout="paused = false">
       <div class="hero__art" aria-hidden="true">
         <div v-for="(b, i) in banners" v-show="i === active" :key="b.id || i" class="hero__slide">
           <img v-if="b.poster || b.picture" :src="b.poster || b.picture" :data-fallback="b.picture" alt="" @load="onImgLoad" @error="onImgError"/>
@@ -78,7 +78,7 @@ onBeforeUnmount(stop)
 }
 
 .hero__stage {
-  --hero-bg: #14110f;
+  --hero-bg: var(--bg);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -93,7 +93,7 @@ onBeforeUnmount(stop)
 
 .hero__art {
   position: absolute;
-  inset: 0 0 0 22%;
+  inset: 0;
   z-index: -1;
   background: radial-gradient(ellipse at 75% 35%, #3f352b, var(--hero-bg) 75%);
 }
@@ -107,8 +107,8 @@ onBeforeUnmount(stop)
 .hero__art::after {
   content: '';
   background:
-    linear-gradient(0deg, rgb(20 17 15 / .9), transparent 52%),
-    linear-gradient(90deg, var(--hero-bg), rgb(20 17 15 / .92) 12%, rgb(20 17 15 / .56) 39%, transparent 75%);
+    linear-gradient(0deg, color-mix(in srgb, var(--hero-bg) 90%, transparent), transparent 52%),
+    linear-gradient(90deg, var(--hero-bg), color-mix(in srgb, var(--hero-bg) 92%, transparent) 20%, color-mix(in srgb, var(--hero-bg) 56%, transparent) 48%, transparent 80%);
 }
 
 .hero__slide img {
@@ -185,13 +185,13 @@ onBeforeUnmount(stop)
 }
 
 .hero__actions .btn-primary:hover {
-  background: #f5d89b;
+  background: var(--accent);
 }
 
 .hero__actions .btn-ghost {
   color: var(--fg);
-  background: rgb(20 17 15 / .66);
-  border-color: rgb(255 255 255 / .28);
+  background: color-mix(in srgb, var(--hero-bg) 66%, transparent);
+  border-color: var(--line-strong);
 }
 
 .hero__actions .btn-ghost:hover {
@@ -239,8 +239,8 @@ onBeforeUnmount(stop)
 .hero__pause {
   height: 44px;
   border-radius: var(--r-xs);
-  background: #27211b;
-  border: 1px solid rgb(255 255 255 / .25);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
 }
 
 .hero__thumb {
@@ -280,7 +280,7 @@ onBeforeUnmount(stop)
   }
 
   .hero__art::after {
-    background: linear-gradient(0deg, var(--hero-bg) 12%, rgb(20 17 15 / .83) 66%, rgb(20 17 15 / .12) 100%);
+    background: linear-gradient(0deg, var(--hero-bg) 12%, color-mix(in srgb, var(--hero-bg) 83%, transparent) 66%, color-mix(in srgb, var(--hero-bg) 12%, transparent) 100%);
   }
 
   .hero__info {

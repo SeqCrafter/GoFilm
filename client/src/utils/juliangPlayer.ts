@@ -12,6 +12,6 @@ export function juliangPlayerUrl(source: string, playFrom: string, entry = 0): s
   // jlplayer 是完整播放页，不能再当作视频地址套一层解析。
   if (playFrom === 'jlplayer') return source
   const origin = JULIANG_PLAYER_ORIGINS[entry] || JULIANG_PLAYER_ORIGINS[0]
-  const query = new URLSearchParams({ url: source })
+  const query = new URLSearchParams({ url: source, autoplay: '1' })
   return `${origin}/parse?${query.toString()}`
 }

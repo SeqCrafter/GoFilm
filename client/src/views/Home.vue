@@ -50,7 +50,7 @@
         <div v-if="data.rank.length" class="rank-grid">
           <RankCard
               v-for="(m, i) in data.rank"
-              :key="m.id ?? i"
+              :key="m.mid ?? m.id ?? i"
               :item="m"
               :index="i + 1"
               :hits="hitsOf(i)"
@@ -174,6 +174,8 @@ const loadIndex = async () => {
     data.newArrivals = d.newArrivals || []
     data.topics = d.topics || []
     data.rank = d.rank || []
+    // /index 的 rank 是检索统计行，不含海报；用榜单接口返回的影片资料替换。
+    loadRank()
   } catch {
     data.error = '暂时无法加载影片，请稍后重试'
   } finally {

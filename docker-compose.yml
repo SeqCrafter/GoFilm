@@ -1,25 +1,9 @@
 services:
-  caddy:
+  app:
     image: ${GOFILM_IMAGE:-ghcr.io/seqcrafter/gofilm:latest}
     restart: unless-stopped
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-    environment:
-      SITE_ADDRESS: "${SITE_ADDRESS:-:80}"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      app:
-        condition: service_healthy
-
-  app:
-    # 同一镜像的默认命令运行 Caddy，此服务直接启动 Go。
-    image: ${GOFILM_IMAGE:-ghcr.io/seqcrafter/gofilm:latest}
-    entrypoint: ["/usr/local/bin/gofilm"]
-    command: []
-    restart: unless-stopped
+      - "127.0.0.1:${APP_PORT:-3601}:3601"
     environment:
       PORT: "3601"
       GIN_MODE: release
@@ -29,6 +13,7 @@ services:
       PGDATABASE: gofilm
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       UPLOAD_DIR: /app/static/upload/gallery
+      STATIC_DIR: /app/static/web
     volumes:
       - upload:/app/static/upload
     depends_on:
@@ -60,5 +45,3 @@ services:
 volumes:
   pgdata:
   upload:
-  caddy_data:
-  caddy_config:

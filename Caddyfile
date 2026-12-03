@@ -1,21 +1,6 @@
-{$SITE_ADDRESS::80} {
+# 宿主机 Caddy 配置示例；不打包进镜像，也不由 Compose 启动。
+# 将域名替换为自己的域名；若修改 APP_PORT，同步修改代理端口。
+film.example.com {
 	encode zstd gzip
-
-	@api path /api /api/*
-	handle @api {
-		reverse_proxy {$API_UPSTREAM:app:3601}
-	}
-
-	root * /srv
-	handle /assets/* {
-		file_server
-	}
-
-	handle {
-		route {
-			try_files {path} /index.html
-			header /index.html Cache-Control "no-cache"
-			file_server
-		}
-	}
+	reverse_proxy 127.0.0.1:3601
 }

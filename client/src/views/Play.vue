@@ -161,7 +161,7 @@ onBeforeUnmount(() => { disposed = true; loadSeq++; saveHistory(); stopPlayer();
 </script>
 <style scoped>
 /* 播放器、标题操作栏和选集区共用深色背景，下方内容跟随全局日夜主题。 */
-.play__cinema { margin-top: -88px; padding: 104px 0 32px; background: var(--bg); color: var(--fg); }
+.play__cinema { margin-top: -88px; padding: 104px 0 32px; background: #1e1c1a; color: var(--fg); }
 .play__breadcrumb { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 14px; color: var(--fg-subtle); font-size: 12px; }
 .play__layout { display: grid; grid-template-columns: minmax(0, 1fr) 352px; gap: 24px; align-items: stretch; }
 .play__main { min-width: 0; }
