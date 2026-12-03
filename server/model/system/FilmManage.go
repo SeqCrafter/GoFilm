@@ -94,7 +94,11 @@ func collectFilmDetails(database *gorm.DB, movies []MovieDetail) error {
 					// 保留原有采集更新字段策略，不推断历史来源，不覆盖手工修改的名称与分类。
 					old.PlayList, old.PlayFrom, old.DownloadList = incoming.PlayList, incoming.PlayFrom, incoming.DownloadList
 					old.Remarks, old.State, old.UpdateTime = incoming.Remarks, incoming.State, incoming.UpdateTime
-					old.AddTime, old.DbScore, old.Hits = incoming.AddTime, incoming.DbScore, incoming.Hits
+					old.AddTime, old.DbScore = incoming.AddTime, incoming.DbScore
+					// 热度只增不减: 源站热度恒为 0 时会清掉手动设置的热度, 仅当源站热度更高时才更新。
+					if incoming.Hits > old.Hits {
+						old.Hits = incoming.Hits
+					}
 					old.Picture, old.Content, old.ClassTag = incoming.Picture, incoming.Content, incoming.ClassTag
 					incoming = old
 				} else {
