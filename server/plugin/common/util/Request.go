@@ -1,12 +1,14 @@
 package util
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gocolly/colly/v2"
@@ -28,12 +30,15 @@ type RequestInfo struct {
 	Header http.Header `json:"header"` // 请求头数据
 	Resp   []byte      `json:"resp"`   // 响应结果数据
 	Err    string      `json:"err"`    // 错误信息
+	// 任务上下文仅控制页准入和等待，不强制中断已开始的请求或写库。
+	Context   context.Context `json:"-"`
+	TaskToken string          `json:"-"`
 }
 
 // CopyRequestInfo 属性复制, 隔离地址引用造成的并发问题
 func CopyRequestInfo(r RequestInfo) RequestInfo {
 	// 初始化返回值
-	newInfo := RequestInfo{Uri: r.Uri, Params: url.Values{}}
+	newInfo := RequestInfo{Uri: r.Uri, Params: url.Values{}, Context: r.Context, TaskToken: r.TaskToken}
 
 	// 循环拷贝r的每个k,v
 	for k, v := range r.Params {
@@ -44,6 +49,7 @@ func CopyRequestInfo(r RequestInfo) RequestInfo {
 
 // RefererUrl 记录上次请求的url
 var RefererUrl string
+var refererMu sync.Mutex
 
 // 请求超时时长
 const requestTimeout = 20 * time.Second
@@ -73,10 +79,13 @@ func CreateClient() *colly.Collector {
 		// 设置一些请求头信息
 		request.Headers.Set("Content-Type", "application/json;charset=UTF-8")
 		// 请求完成后设置请求头Referer
-		if len(RefererUrl) <= 0 || !strings.Contains(RefererUrl, request.URL.Host) {
-			RefererUrl = ""
+		refererMu.Lock()
+		referer := RefererUrl
+		refererMu.Unlock()
+		if !strings.Contains(referer, request.URL.Host) {
+			referer = ""
 		}
-		request.Headers.Set("Referer", RefererUrl)
+		request.Headers.Set("Referer", referer)
 	})
 	// 请求响应成功的回调
 	c.OnResponse(func(response *colly.Response) {
@@ -87,7 +96,9 @@ func CreateClient() *colly.Collector {
 			response.Ctx.Put(respCtxKey, body)
 		}
 		// 将请求url保存到RefererUrl 用于 Header Refer属性
+		refererMu.Lock()
 		RefererUrl = response.Request.URL.String()
+		refererMu.Unlock()
 	})
 	// 请求期间报错的回调
 	c.OnError(func(response *colly.Response, err error) {

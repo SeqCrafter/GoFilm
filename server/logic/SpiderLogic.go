@@ -2,7 +2,6 @@ package logic
 
 import (
 	"errors"
-	"log"
 	"server/model/system"
 	"server/plugin/spider"
 )
@@ -30,7 +29,7 @@ func (sl *SpiderLogic) BatchCollect(time int, ids []string) error {
 	if !hasEnabledMaster() {
 		return errNoMaster
 	}
-	go spider.BatchCollect(time, ids...)
+	spider.BatchCollect(time, ids...)
 	return nil
 }
 
@@ -47,17 +46,7 @@ func (sl *SpiderLogic) StartCollect(id string, h int) error {
 	if fs.Grade == system.SlaveCollect && !hasEnabledMaster() {
 		return errNoMaster
 	}
-	if spider.IsCollecting(id) {
-		return errors.New("该站点已有采集任务正在执行")
-	}
-	// 存在则开启协程执行采集方法
-	go func() {
-		err := spider.HandleCollectRefine(id, h)
-		if err != nil {
-			log.Printf("资源站[%s]采集任务执行失败: %s", id, err)
-		}
-	}()
-	return nil
+	return spider.StartCollectAsync(id, h)
 }
 
 // AutoCollect 自动采集

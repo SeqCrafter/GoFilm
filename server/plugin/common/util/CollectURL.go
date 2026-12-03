@@ -15,7 +15,7 @@ func IsJuliangAPI(uri string) bool {
 	return err == nil && strings.EqualFold(u.Hostname(), "api.juliang.live")
 }
 
-// BuildRequestURL 保留完整接口 URL 中的查询参数, 本次请求参数覆盖同名参数。
+// BuildRequestURL 保留完整接口 URL 中的查询参数，本次参数覆盖同名参数，nil 值明确删除该参数。
 func BuildRequestURL(uri string, params url.Values) (string, error) {
 	u, err := url.Parse(uri)
 	if err != nil {
@@ -29,7 +29,11 @@ func BuildRequestURL(uri string, params url.Values) (string, error) {
 		return "", fmt.Errorf("采集接口查询参数无效: %w", err)
 	}
 	for k, v := range params {
-		q[k] = append([]string(nil), v...)
+		if v == nil {
+			q.Del(k)
+		} else {
+			q[k] = append([]string(nil), v...)
+		}
 	}
 	if IsJuliangAPI(uri) {
 		if h := q.Get("h"); h != "" {
@@ -44,7 +48,7 @@ func BuildRequestURL(uri string, params url.Values) (string, error) {
 		if limit := q.Get("limit"); limit != "" {
 			n, err := strconv.Atoi(limit)
 			if err != nil || n < 1 || n > 100 {
-				return "", fmt.Errorf("巨量 JSON 分页 limit 必须为 1..100")
+				return "", fmt.Errorf("巨量分页 limit 必须为 1..100")
 			}
 		} else {
 			q.Set("limit", "100")

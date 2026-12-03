@@ -112,9 +112,26 @@ func SpiderProgress(c *gin.Context) {
 	system.Success(logic.SL.CollectProgress(), "采集进度获取成功", c)
 }
 
+// SpiderStop 请求结束指定站点的本次采集，已准入页面安全收尾。
+func SpiderStop(c *gin.Context) {
+	var req struct {
+		Id        string `json:"id"`
+		TaskToken string `json:"taskToken"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.Id == "" || req.TaskToken == "" {
+		system.Failed("参数异常，采集站和任务标识不能为空", c)
+		return
+	}
+	if err := spider.StopCollect(req.Id, req.TaskToken); err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.SuccessOnlyMsg("已请求停止，正在等待在途处理完成", c)
+}
+
 // SpiderProgressDel 移除已结束的采集任务进度
 func SpiderProgressDel(c *gin.Context) {
-	if err := spider.RemoveProgress(c.Query("id")); err != nil {
+	if err := spider.RemoveProgress(c.Query("id"), c.Query("taskToken")); err != nil {
 		system.Failed(err.Error(), c)
 		return
 	}

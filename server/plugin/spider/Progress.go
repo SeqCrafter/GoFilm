@@ -1,42 +1,43 @@
 package spider
 
 import (
+	"context"
 	"errors"
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
-/*
-	采集任务进度追踪
-	进度只保存在内存中, 供后台轮询展示; 服务重启后清空
-*/
-
-// 采集任务状态
+// 进度和停止信号仅保存在内存中，服务重启后清空，不提供断点恢复。
 const (
-	ProgressRunning = "running" // 执行中
-	ProgressSuccess = "success" // 全部成功
-	ProgressPartial = "partial" // 部分分页失败
-	ProgressFailed  = "failed"  // 任务失败
+	ProgressRunning  = "running"
+	ProgressStopping = "stopping"
+	ProgressStopped  = "stopped"
+	ProgressSuccess  = "success"
+	ProgressPartial  = "partial"
+	ProgressFailed   = "failed"
+	progressKeep     = 30 * time.Minute
 )
 
-// 已结束任务的保留时长, 超时后从进度列表中移除
-const progressKeep = 30 * time.Minute
-
-// CollectProgress 单个采集站的采集进度
+// CollectProgress 单个采集站的一次任务实例。
 type CollectProgress struct {
-	Id      string `json:"id"`      // 采集站ID
-	Name    string `json:"name"`    // 采集站名称
-	Hour    int    `json:"hour"`    // 采集时长参数
-	Status  string `json:"status"`  // 任务状态
-	Stage   string `json:"stage"`   // 当前执行阶段
-	Total   int    `json:"total"`   // 已知的总页数, 主站按分类逐个累加
-	Done    int    `json:"done"`    // 已成功的页数
-	Failed  int    `json:"failed"`  // 失败的页数
-	Skipped int    `json:"skipped"` // 按分类映射跳过的影片数
-	Message string `json:"message"` // 结果信息或最近一次错误
-	StartAt int64  `json:"startAt"` // 开始时间 (unix 秒)
-	EndAt   int64  `json:"endAt"`   // 结束时间 (unix 秒), 0 表示未结束
+	Id        string `json:"id"`
+	TaskToken string `json:"taskToken"`
+	Name      string `json:"name"`
+	Hour      int    `json:"hour"`
+	Status    string `json:"status"`
+	Stage     string `json:"stage"`
+	Total     int    `json:"total"`
+	Done      int    `json:"done"`
+	Failed    int    `json:"failed"`
+	Skipped   int    `json:"skipped"`
+	Message   string `json:"message"`
+	StartAt   int64  `json:"startAt"`
+	EndAt     int64  `json:"endAt"`
+	ctx       context.Context
+	cancel    context.CancelFunc
 }
 
 var progress = struct {
@@ -44,99 +45,144 @@ var progress = struct {
 	m map[string]*CollectProgress
 }{m: map[string]*CollectProgress{}}
 
-// IsCollecting 指定站点是否有正在执行的采集任务
+func activeStatus(status string) bool {
+	return status == ProgressRunning || status == ProgressStopping
+}
+
 func IsCollecting(id string) bool {
 	progress.Lock()
 	defer progress.Unlock()
-	p, ok := progress.m[id]
-	return ok && p.Status == ProgressRunning
+	p := progress.m[id]
+	return p != nil && activeStatus(p.Status)
 }
 
-// startProgress 登记采集任务, 若该站点已有任务在执行则返回 false
-func startProgress(id, name string, h int) bool {
+// startProgress 在返回启动成功前原子占用站点，避免立即停止或重复启动的竞态。
+func startProgress(id, name string, h int) (*CollectProgress, error) {
 	progress.Lock()
 	defer progress.Unlock()
-	if p, ok := progress.m[id]; ok && p.Status == ProgressRunning {
-		return false
+	if p := progress.m[id]; p != nil && activeStatus(p.Status) {
+		return nil, errors.New("该站点已有采集任务正在执行或停止中")
 	}
-	progress.m[id] = &CollectProgress{Id: id, Name: name, Hour: h, Status: ProgressRunning, Stage: "准备中", StartAt: time.Now().Unix()}
-	return true
+	ctx, cancel := context.WithCancel(context.Background())
+	p := &CollectProgress{Id: id, TaskToken: uuid.NewString(), Name: name, Hour: h,
+		Status: ProgressRunning, Stage: "准备中", StartAt: time.Now().Unix(), ctx: ctx, cancel: cancel}
+	progress.m[id] = p
+	// 返回副本，执行线程不直接读取锁保护下的可变状态。
+	copy := *p
+	return &copy, nil
 }
 
-// updateProgress 在锁内修改进度信息
-func updateProgress(id string, fn func(p *CollectProgress)) {
+// StopCollect 只停止指定任务实例；信号发出后，已准入的页面仍完整收尾。
+func StopCollect(id, token string) error {
 	progress.Lock()
 	defer progress.Unlock()
-	if p, ok := progress.m[id]; ok {
+	p := progress.m[id]
+	if token == "" || p == nil || p.TaskToken != token {
+		return errors.New("采集任务已变更或不存在，请刷新后重试")
+	}
+	if p.Status == ProgressStopping || p.Status == ProgressStopped {
+		return nil
+	}
+	if p.Status != ProgressRunning {
+		return errors.New("采集任务已经结束")
+	}
+	p.Status, p.Stage = ProgressStopping, "正在停止"
+	p.Message = "正在等待已开始的请求和写入完成，已采集数据将保留"
+	p.cancel()
+	return nil
+}
+
+// admitCollect 与停止操作共用锁：停止之后不再准入新页面。
+// 无任务标识的按 ID 更新及单页重试不允许穿过同站正在运行的常规任务。
+func admitCollect(id, token string) bool {
+	progress.Lock()
+	defer progress.Unlock()
+	p := progress.m[id]
+	if token == "" {
+		return p == nil || !activeStatus(p.Status)
+	}
+	return p != nil && p.TaskToken == token && p.Status == ProgressRunning
+}
+
+func updateProgress(id, token string, fn func(*CollectProgress)) {
+	progress.Lock()
+	defer progress.Unlock()
+	if p := progress.m[id]; p != nil && token != "" && p.TaskToken == token && activeStatus(p.Status) {
 		fn(p)
 	}
 }
 
-func setStage(id, stage string) {
-	updateProgress(id, func(p *CollectProgress) { p.Stage = stage })
+func setStage(id, token, stage string) {
+	updateProgress(id, token, func(p *CollectProgress) {
+		if p.Status == ProgressRunning {
+			p.Stage = stage
+		}
+	})
 }
 
-func addTotal(id string, n int) {
-	updateProgress(id, func(p *CollectProgress) { p.Total += n })
+func addTotal(id, token string, n int) {
+	updateProgress(id, token, func(p *CollectProgress) { p.Total += n })
 }
 
-// addSkipped 累加按分类映射跳过的影片数
-func addSkipped(id string, n int) {
+func addSkipped(id, token string, n int) {
 	if n > 0 {
-		updateProgress(id, func(p *CollectProgress) { p.Skipped += n })
+		updateProgress(id, token, func(p *CollectProgress) { p.Skipped += n })
 	}
 }
 
-// RemoveProgress 移除已结束的采集任务进度, 执行中的任务不能移除
-func RemoveProgress(id string) error {
+func RemoveProgress(id string, tokens ...string) error {
 	progress.Lock()
 	defer progress.Unlock()
-	p, ok := progress.m[id]
-	if !ok {
+	p := progress.m[id]
+	if p == nil {
 		return nil
 	}
-	if p.Status == ProgressRunning {
-		return errors.New("采集任务仍在执行中, 无法移除")
+	if len(tokens) > 0 && tokens[0] != "" && p.TaskToken != tokens[0] {
+		return errors.New("采集任务已变更，请刷新后重试")
+	}
+	if activeStatus(p.Status) {
+		return errors.New("采集任务仍在执行或停止中，无法移除")
 	}
 	delete(progress.m, id)
 	return nil
 }
 
-// pageDone 记录一页采集结果
-func pageDone(id string, err error) {
-	updateProgress(id, func(p *CollectProgress) {
+func pageDone(id, token string, err error) {
+	updateProgress(id, token, func(p *CollectProgress) {
 		if err != nil {
 			p.Failed++
-			p.Message = err.Error()
+			if p.Status == ProgressRunning {
+				p.Message = err.Error()
+			}
 		} else {
 			p.Done++
 		}
 	})
 }
 
-// finishProgress 根据任务返回的错误和分页失败数确定最终状态
-func finishProgress(id string, err error) {
-	updateProgress(id, func(p *CollectProgress) {
-		p.EndAt = time.Now().Unix()
-		p.Stage = "已结束"
+// finishProgress 仅在该实例的执行线程及所有 worker 退出后调用。
+func finishProgress(id, token string, err error) {
+	updateProgress(id, token, func(p *CollectProgress) {
+		p.cancel()
+		p.EndAt, p.Stage = time.Now().Unix(), "已结束"
 		switch {
-		case err != nil:
-			p.Status = ProgressFailed
-			p.Message = err.Error()
+		case err != nil && !errors.Is(err, context.Canceled):
+			p.Status, p.Message = ProgressFailed, err.Error()
+		case p.Status == ProgressStopping || errors.Is(err, context.Canceled):
+			p.Status, p.Stage = ProgressStopped, "已停止"
+			p.Message = "本次采集已停止，已采集数据保留；如需再次采集，请重新发起任务"
 		case p.Failed > 0 && p.Done == 0:
 			p.Status = ProgressFailed
-			p.Message = "所有分页均采集失败, 最近一次错误: " + p.Message
+			p.Message = "所有分页均采集失败，最近一次错误: " + p.Message
 		case p.Failed > 0:
 			p.Status = ProgressPartial
-			p.Message = "部分分页采集失败, 可在「失效记录」中重试, 最近一次错误: " + p.Message
+			p.Message = "部分分页采集失败，可在「失效记录」中重试，最近一次错误: " + p.Message
 		default:
-			p.Status = ProgressSuccess
-			p.Message = "采集完成"
+			p.Status, p.Message = ProgressSuccess, "采集完成"
 		}
 	})
 }
 
-// GetProgressList 获取当前所有采集任务进度, 按开始时间倒序
 func GetProgressList() []CollectProgress {
 	progress.Lock()
 	defer progress.Unlock()

@@ -89,6 +89,8 @@ const http = (options: any) => {
       } else if (status === 403) {
         toast.error(error.response.data?.msg || '无访问权限')
         if (inAdmin) router.replace({ path: '/admin/login', query: { redirect: current.fullPath } })
+      } else if (status === 409) {
+        toast.warning(error.response.data?.msg || '数据已变化，请刷新后重试')
       } else {
         toast.error('服务器繁忙，请稍后再试')
       }

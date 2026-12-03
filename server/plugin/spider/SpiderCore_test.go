@@ -28,6 +28,9 @@ func setupCollectDB(t *testing.T) {
 	if err := connection.AutoMigrate(&system.SysConfig{}, &system.SlaveMovieInfo{}, &system.MovieDetail{}, &system.SearchInfo{}); err != nil {
 		t.Fatal(err)
 	}
+	if err := system.InitFilmManage(connection); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { _ = db.Close(); db.Mdb, db.Driver = oldDB, oldDriver })
 }
 
@@ -116,6 +119,24 @@ func TestCollectIDsBatchesAndSavesEveryFilm(t *testing.T) {
 	if count != 101 {
 		t.Fatalf("master batch only saved %d films", count)
 	}
+	var collected system.MovieDetail
+	if err := db.Mdb.Where("mid = ?", 1).First(&collected).Error; err != nil {
+		t.Fatal(err)
+	}
+	if collected.SourceID != "master" || collected.Revision != 1 {
+		t.Fatalf("missing collector provenance: %+v", collected)
+	}
+	// The ordinary page path assigns provenance too, preserving prior XML behavior.
+	if err := collectFilmRefine(&system.FilmSource{Id: "master", Uri: server.URL, Grade: system.MasterCollect}, util.RequestInfo{Uri: server.URL, Params: url.Values{"ids": {"102"}, "pg": {"1"}}}); err != nil {
+		t.Fatal(err)
+	}
+	var ordinary system.MovieDetail
+	if err := db.Mdb.Where("mid = ?", 102).First(&ordinary).Error; err != nil {
+		t.Fatal(err)
+	}
+	if ordinary.SourceID != "master" {
+		t.Fatal("ordinary page missing source")
+	}
 }
 
 func TestCollectResponseErrorsAndRemovedSourceRetry(t *testing.T) {
@@ -127,6 +148,7 @@ func TestCollectResponseErrorsAndRemovedSourceRetry(t *testing.T) {
 	}))
 	defer server.Close()
 	r := util.RequestInfo{Uri: server.URL, Params: url.Values{}}
+	spiderCore := &JsonCollect{}
 	if _, err := spiderCore.GetPageCount(r); err == nil {
 		t.Fatal("ignored API error")
 	}

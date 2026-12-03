@@ -81,6 +81,7 @@ const routes: RouteRecordRaw[] = [
             { path: "film", component: Film, meta: { title: "影视信息" } },
             { path: "film/class", component: FilmClass, meta: { title: "影视分类" } },
             { path: "film/add", component: FilmAdd, meta: { title: "添加影片" } },
+            { path: "film/edit/:mid", component: FilmAdd, meta: { title: "编辑影片" } },
             { path: "film/detail", component: ManageIndex, meta: { title: "后台概览" } },
             { path: "file/gallery", component: FileUpload, meta: { title: "文件管理" } },
         ]

@@ -1,6 +1,7 @@
 package system
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -154,8 +155,13 @@ func SaveVirtualPic(pl []VirtualPicture) error {
 
 // SyncFilmPicture 同步新采集入栈还未同步的图片
 func SyncFilmPicture() {
+	SyncFilmPictureContext(context.Background())
+}
+
+// SyncFilmPictureContext 在图片边界响应任务停止，未处理的图片保留在队列中。
+func SyncFilmPictureContext(ctx context.Context) {
 	// 分批取出待同步的图片信息, 直到队列为空
-	for {
+	for ctx.Err() == nil {
 		var ql []PictureQueue
 		if err := db.Mdb.Order("id ASC").Limit(config.FilmScanSize).Find(&ql).Error; err != nil {
 			log.Println("Find PictureQueue Failed: ", err)
@@ -163,6 +169,9 @@ func SyncFilmPicture() {
 		}
 		var doneIds []int64
 		for _, q := range ql {
+			if ctx.Err() != nil {
+				break
+			}
 			doneIds = append(doneIds, q.Id)
 			// 判断当前影片是否已经同步过图片, 如果已经同步则直接跳过后续逻辑
 			if ExistFileInfoByRid(q.Mid) {

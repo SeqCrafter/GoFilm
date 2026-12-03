@@ -145,6 +145,7 @@ func SetupRouter() *gin.Engine {
 		spiderRoute := manageRoute.Group(`/spider`)
 		{
 			spiderRoute.POST(`/start`, controller.StarSpider)
+			spiderRoute.POST(`/stop`, controller.SpiderStop)
 			spiderRoute.GET(`/progress`, controller.SpiderProgress)
 			spiderRoute.GET(`/progress/del`, controller.SpiderProgressDel)
 			spiderRoute.GET(`/zero`, controller.SpiderReset)
@@ -156,6 +157,8 @@ func SetupRouter() *gin.Engine {
 		filmRoute := manageRoute.Group(`/film`)
 		{
 			filmRoute.POST(`/add`, controller.FilmAdd)
+			filmRoute.GET(`/detail`, controller.ManagedFilmDetail)
+			filmRoute.POST(`/update`, controller.ManagedFilmUpdate)
 			filmRoute.GET(`/search/list`, controller.FilmSearchPage)
 			filmRoute.GET(`/search/del`, controller.FilmDelete)
 

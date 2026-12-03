@@ -169,6 +169,11 @@ type CDATA struct {
 	Text string `xml:",cdata"`
 }
 
+// UnmarshalXML 同时读取普通文本和 CDATA，输出时仍保留原有 CDATA 格式。
+func (c *CDATA) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	return d.DecodeElement(&c.Text, &start)
+}
+
 type FilmDetailPageX struct {
 	XMLName     xml.Name      `xml:"list"`
 	Page        string        `xml:"page,attr"`
@@ -188,6 +193,9 @@ type VideoDetail struct {
 	Lang     string   `xml:"lang"`
 	Area     string   `xml:"area"`
 	Year     string   `xml:"year"`
+	PubDate  string   `xml:"pubdate"`
+	DoubanID int64    `xml:"douban_id"`
+	Score    string   `xml:"douban_score"`
 	State    string   `xml:"state"`
 	Note     CDATA    `xml:"note"`
 	Actor    CDATA    `xml:"actor"`
@@ -205,6 +213,18 @@ type DD struct {
 	XMLName xml.Name `xml:"dd"`
 	Flag    string   `xml:"flag,attr"`
 	Value   string   `xml:",cdata"`
+}
+
+func (dd *DD) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var value struct {
+		Flag string `xml:"flag,attr"`
+		Text string `xml:",chardata"`
+	}
+	if err := d.DecodeElement(&value, &start); err != nil {
+		return err
+	}
+	dd.XMLName, dd.Flag, dd.Value = start.Name, value.Flag, value.Text
+	return nil
 }
 
 //-------------------------------------------------Json 格式-------------------------------------------------

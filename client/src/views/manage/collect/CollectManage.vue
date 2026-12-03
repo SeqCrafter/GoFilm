@@ -22,18 +22,21 @@
         <h2 class="tasks__title">采集任务</h2>
         <span class="subtle tasks__hint">{{ runningCount ? `${runningCount} 个任务执行中, 自动刷新` : '已结束的任务保留 30 分钟' }}</span>
       </header>
-      <article v-for="t in tasks" :key="t.id" class="task" :class="`task--${t.status}`">
+      <article v-for="t in tasks" :key="taskKey(t)" class="task" :class="`task--${t.status}`">
         <div class="task__row">
           <span class="task__name">{{ t.name }}</span>
           <UiTag :type="STATUS[t.status]?.tag ?? 'default'">{{ STATUS[t.status]?.text ?? t.status }}</UiTag>
-          <span class="task__stage subtle">{{ t.status === 'running' ? t.stage : hourText(t.hour) }}</span>
+          <span class="task__stage subtle">{{ isActive(t) ? t.stage : hourText(t.hour) }}</span>
           <span class="grow"/>
           <span class="admin-mono task__count">
             {{ t.done + t.failed }} / {{ t.total || '?' }} 页<template v-if="t.failed"> · 失败 {{ t.failed }}</template>
             <template v-if="t.skipped"> · 跳过 {{ t.skipped }} 部</template>
           </span>
           <span class="admin-mono subtle task__time">{{ elapsed(t) }}</span>
-          <button v-if="t.status !== 'running'" type="button" class="task__close" title="关闭" aria-label="关闭该任务"
+          <UiButton v-if="t.status === 'running'" size="sm" :loading="stopPending.has(taskKey(t))"
+                    :disabled="!t.taskToken" :title="t.taskToken ? '停止本次采集' : '请刷新进度后再停止'"
+                    @click="stopTask(t)">停止</UiButton>
+          <button v-if="!isActive(t)" type="button" class="task__close" title="关闭" aria-label="关闭该任务"
                   @click="removeTask(t)">
             <UiIcon name="close" :size="14"/>
           </button>
@@ -42,7 +45,9 @@
           <span class="task__bar-ok" :style="{ width: `${barPart(t, t.done)}%` }"/>
           <span class="task__bar-fail" :style="{ width: `${barPart(t, t.failed)}%` }"/>
         </div>
-        <p v-if="t.message && t.status !== 'success'" class="task__msg">{{ t.message }}</p>
+        <p v-if="t.status === 'stopping'" class="task__msg task__msg--ok">正在停止，等待在途页完成；已采集数据保留。</p>
+        <p v-else-if="t.status === 'stopped'" class="task__msg task__msg--ok">{{ t.message || '本次采集已停止，已采集数据保留；不支持恢复，可重新发起采集。' }}</p>
+        <p v-else-if="t.message && t.status !== 'success'" class="task__msg">{{ t.message }}</p>
         <p v-else-if="t.status === 'success'" class="task__msg task__msg--ok">采集完成, 几秒后自动关闭</p>
       </article>
     </section>
@@ -78,7 +83,7 @@
       </template>
       <template #cell-actions="{ row }">
         <span class="admin-actions">
-          <UiButton circle size="sm" variant="success" icon="play" title="开始采集" @click="startTask(row)"><span class="admin-action-label">采集</span></UiButton>
+          <UiButton circle size="sm" variant="success" icon="play" title="开始采集" :disabled="siteBusy(row.id)" @click="startTask(row)"><span class="admin-action-label">采集</span></UiButton>
           <UiButton circle size="sm" icon="layers" title="分类映射" @click="openMapping(row)"><span class="admin-action-label">映射</span></UiButton>
           <UiButton circle size="sm" icon="edit" title="编辑" @click="openEdit(row.id)"><span class="admin-action-label">编辑</span></UiButton>
           <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delSourceSite(row)"><span class="admin-action-label">删除</span></UiButton>
@@ -269,7 +274,7 @@ const collectDuration = [
 ]
 const resultModels = [
   { label: 'JSON', value: 0 },
-  { label: 'XML', value: 1, disabled: true },
+  { label: 'XML', value: 1 },
 ]
 const COLLECT_TYPES = ['视频', '文章', '演员', '角色', '网站']
 const collectTypes = COLLECT_TYPES.map((label, value) => ({ label, value, disabled: value !== 0 }))
@@ -299,34 +304,55 @@ const getCollectList = () => {
   }).finally(() => (loading.value = false))
 }
 
-const startTask = (row: any) => {
-  ApiPost('/manage/spider/start', { id: row.id, time: row.cd, batch: false }).then((resp: any) => {
+const startTask = async (row: any) => {
+  if (siteBusy(row.id)) return
+  starting.value.add(row.id)
+  try {
+    const resp = await ApiPost('/manage/spider/start', { id: row.id, time: row.cd, batch: false })
     if (toast.result(resp)) {
       getCollectList()
       watchProgress([row.id])
+      await fetchProgress()
     }
-  })
+  } catch {
+    // 请求层已提示网络错误
+  } finally {
+    starting.value.delete(row.id)
+  }
 }
 
 // ---------------------------- 采集进度 ----------------------------
 type Task = {
-  id: string, name: string, hour: number, status: 'running' | 'success' | 'partial' | 'failed', stage: string,
+  id: string, taskToken?: string, name: string, hour: number,
+  status: 'running' | 'stopping' | 'stopped' | 'success' | 'partial' | 'failed', stage: string,
   total: number, done: number, failed: number, skipped: number, message: string, startAt: number, endAt: number,
 }
 const STATUS: Record<string, { text: string, tag: 'accent' | 'success' | 'warning' | 'danger' }> = {
   running: { text: '采集中', tag: 'accent' },
+  stopping: { text: '正在停止', tag: 'warning' },
+  stopped: { text: '已停止', tag: 'accent' },
   success: { text: '已完成', tag: 'success' },
   partial: { text: '部分失败', tag: 'warning' },
   failed: { text: '失败', tag: 'danger' },
 }
 const tasks = ref<Task[]>([])
-const runningCount = computed(() => tasks.value.filter((t) => t.status === 'running').length)
+const isActive = (t: Task) => t.status === 'running' || t.status === 'stopping'
+// 有 token 时绝不降级到 startAt，避免同一秒重开任务时混淆轮次。
+const taskKey = (t: Task) => JSON.stringify([t.id, t.taskToken ? 'token' : 'startAt', t.taskToken || t.startAt])
+const sameTask = (a: Task, b: Task) => taskKey(a) === taskKey(b)
+const starting = ref(new Set<string>())
+const stopPending = ref(new Set<string>())
+const siteBusy = (id: string) => starting.value.has(id) || tasks.value.some((t) => t.id === id && isActive(t))
+const runningCount = computed(() => tasks.value.filter(isActive).length)
 const now = ref(Date.now())
 let pollTimer: ReturnType<typeof setTimeout> | null = null
-// 记录上一轮仍在执行的任务 (id + 开始时间), 用于判断任务何时结束并弹出提醒
+let pollGeneration = 0
+let progressVersion = 0
+let disposed = false
+// 记录上一轮仍在执行的任务轮次，用于判断任务何时结束并弹出提醒。
 let lastRunning = new Set<string>()
-// 本页刚发起的任务: 站点 id -> 发起时间(秒), 任务若在首次轮询前就结束也能提醒
-const started = new Map<string, number>()
+// 首次轮询前就结束也能提醒；排除启动前的旧任务，兼容旧进度的 startAt。
+const started = new Map<string, { since: number, previousKey?: string }>()
 
 const hourText = (h: number) => (h < 0 ? '全量采集' : `最近 ${h} 小时`)
 const percent = (t: Task) => (t.total > 0 ? Math.min(100, Math.round(((t.done + t.failed) / t.total) * 100)) : 0)
@@ -339,57 +365,106 @@ const elapsed = (t: Task) => {
 
 const notifyFinished = (list: Task[]) => {
   for (const t of list) {
-    if (t.status === 'running') continue
-    const since = started.get(t.id)
-    const fresh = since !== undefined && t.startAt >= since
-    if (!fresh && !lastRunning.has(`${t.id}@${t.startAt}`)) continue
-    started.delete(t.id)
+    const pending = started.get(t.id)
+    const fresh = pending !== undefined && t.startAt >= pending.since && taskKey(t) !== pending.previousKey
+    if (fresh) started.delete(t.id)
+    if (isActive(t)) continue
+    if (!fresh && !lastRunning.has(taskKey(t))) continue
     if (t.status === 'success') toast.success(`「${t.name}」采集完成, 共 ${t.done} 页`, 4000)
+    else if (t.status === 'stopped') toast.info(`「${t.name}」本次采集已停止，已采集数据保留`, 4000)
     else if (t.status === 'partial') toast.warning(`「${t.name}」采集完成, ${t.failed} 页失败`, 6000)
     else toast.error(`「${t.name}」采集失败: ${t.message}`, 8000)
   }
-  lastRunning = new Set(list.filter((t) => t.status === 'running').map((t) => `${t.id}@${t.startAt}`))
+  lastRunning = new Set(list.filter(isActive).map(taskKey))
 }
 
-const fetchProgress = () =>
-  ApiGet('/manage/spider/progress').then((resp: any) => {
-    if (resp.code !== 0) return
+const fetchProgress = () => {
+  const version = ++progressVersion
+  return ApiGet('/manage/spider/progress').then((resp: any) => {
+    if (disposed || version !== progressVersion || resp.code !== 0) return
     const list: Task[] = resp.data || []
     notifyFinished(list)
     tasks.value = list
     now.value = Date.now()
     list.forEach(scheduleAutoClose)
-  })
-
-// 关闭已结束的任务进度
-const removeTask = (t: Task) => {
-  ApiGet('/manage/spider/progress/del', { id: t.id }).then((resp: any) => {
-    if (resp.code !== 0) return toast.error(resp.msg)
-    // 只移除这一轮的任务, 期间若已重新发起采集则保留
-    tasks.value = tasks.value.filter((x) => !(x.id === t.id && x.startAt === t.startAt))
+  }).catch(() => {
+    // 请求层已提示网络错误；保留当前任务，下一轮继续刷新。
   })
 }
 
-// 成功的任务几秒后自动关闭; 失败或部分失败的任务保留, 由用户手动关闭
+const stopTask = async (t: Task) => {
+  const key = taskKey(t)
+  if (t.status !== 'running' || stopPending.value.has(key)) return
+  if (!t.taskToken) return toast.warning('缺少任务标识，请刷新进度后再停止')
+  stopPending.value.add(key)
+  try {
+    if (!(await confirm({
+      title: '停止本次采集',
+      message: `确认停止「${t.name}」本次采集？已采集数据将保留，停止需等待在途页完成。本次任务停止后不能恢复，可重新发起采集；不会禁用站点，也不影响未来定时采集。`,
+      confirmText: '停止本次采集', danger: true,
+    }))) return
+    const current = tasks.value.find((x) => sameTask(x, t))
+    if (!current || current.status !== 'running') return
+    const resp: any = await ApiPost('/manage/spider/stop', { id: t.id, taskToken: t.taskToken })
+    if (resp.code !== 0) {
+      toast.error(resp.msg)
+      watchProgress()
+      return
+    }
+    // 使停止前发出的进度响应失效；只更新本轮，绝不覆盖新任务或终态。
+    ++progressVersion
+    const latest = tasks.value.find((x) => sameTask(x, t))
+    if (latest?.status === 'running') latest.status = 'stopping'
+    toast.info('已提交停止请求，等待在途页完成')
+    watchProgress()
+  } catch {
+    // 网络失败也刷新进度，停止请求可能已由后端接收。
+    watchProgress()
+  } finally {
+    stopPending.value.delete(key)
+  }
+}
+
+// 关闭已结束的任务进度；无 token 的旧进度不发送不安全的站点级删除请求。
+const removeTask = (t: Task) => {
+  const current = tasks.value.find((x) => sameTask(x, t))
+  if (!current || isActive(current)) return
+  if (!t.taskToken) return toast.warning('缺少任务标识，请刷新进度后再关闭')
+  ApiGet('/manage/spider/progress/del', { id: t.id, taskToken: t.taskToken }).then((resp: any) => {
+    if (resp.code !== 0) return toast.error(resp.msg)
+    ++progressVersion
+    tasks.value = tasks.value.filter((x) => !sameTask(x, t))
+  }).catch(() => {
+    // 请求层已提示网络错误
+  })
+}
+
+// 仅成功任务自动关闭；停止、失败或部分失败的任务保留，由用户手动关闭。
 const AUTO_CLOSE_MS = 5000
 const autoClose = new Map<string, ReturnType<typeof setTimeout>>()
 const scheduleAutoClose = (t: Task) => {
-  const key = `${t.id}@${t.startAt}`
-  if (t.status !== 'success' || !t.endAt || autoClose.has(key)) return
+  const key = taskKey(t)
+  if (t.status !== 'success' || !t.taskToken || !t.endAt || autoClose.has(key)) return
   const wait = Math.max(0, AUTO_CLOSE_MS - (Date.now() - t.endAt * 1000))
   autoClose.set(key, setTimeout(() => {
     const cur = tasks.value.find((x) => x.id === t.id)
-    if (cur && cur.startAt === t.startAt && cur.status === 'success') removeTask(cur)
+    if (cur && sameTask(cur, t) && cur.status === 'success') removeTask(cur)
   }, wait))
 }
 
 // 有任务执行时每 2 秒刷新一次进度, 全部结束后停止轮询
 const watchProgress = (ids: string[] = []) => {
+  if (disposed) return
+  const generation = ++pollGeneration
   const since = Math.floor(Date.now() / 1000) - 2
-  ids.forEach((id) => started.set(id, since))
+  ids.forEach((id) => {
+    const previous = tasks.value.find((t) => t.id === id)
+    started.set(id, { since, previousKey: previous ? taskKey(previous) : undefined })
+  })
   if (pollTimer) clearTimeout(pollTimer)
   const tick = () => {
     fetchProgress().finally(() => {
+      if (disposed || generation !== pollGeneration) return
       pollTimer = runningCount.value > 0 ? setTimeout(tick, 2000) : null
     })
   }
@@ -398,6 +473,9 @@ const watchProgress = (ids: string[] = []) => {
 }
 
 onBeforeUnmount(() => {
+  disposed = true
+  ++pollGeneration
+  ++progressVersion
   if (pollTimer) clearTimeout(pollTimer)
   autoClose.forEach((timer) => clearTimeout(timer))
 })
@@ -580,14 +658,24 @@ const openBatch = () => {
   })
 }
 
-const startBatchCollect = () => {
-  ApiPost('/manage/spider/start', { ids: batch.ids, time: batch.time, batch: true }).then((resp: any) => {
+const startBatchCollect = async () => {
+  const ids = [...batch.ids]
+  if (!ids.length) return
+  if (ids.some(siteBusy)) return toast.warning('所选站点有正在采集或停止中的任务，请等待结束后再试')
+  ids.forEach((id) => starting.value.add(id))
+  try {
+    const resp = await ApiPost('/manage/spider/start', { ids, time: batch.time, batch: true })
     if (toast.result(resp)) {
       batch.open = false
       getCollectList()
-      watchProgress([...batch.ids])
+      watchProgress(ids)
+      await fetchProgress()
     }
-  })
+  } catch {
+    // 请求层已提示网络错误
+  } finally {
+    ids.forEach((id) => starting.value.delete(id))
+  }
 }
 
 // ---------------------------- 清空 / 重新采集 ----------------------------

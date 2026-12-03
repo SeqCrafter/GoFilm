@@ -72,10 +72,16 @@ func BatchHandleSearchTag(infos ...SearchInfo) {
 
 // HandleSearchTags 拆分标签字符串并按分值累加
 func HandleSearchTags(pid int64, kind, preTags string) {
+	if err := handleSearchTagsDB(db.Mdb, pid, kind, preTags); err != nil {
+		log.Println("Save SearchTag Failed: ", err)
+	}
+}
+
+func handleSearchTagsDB(database *gorm.DB, pid int64, kind, preTags string) error {
 	// 先处理字符串中的空白符
 	preTags = regexp.MustCompile(`[\s\n\r]+`).ReplaceAllString(preTags, "")
 	if len(preTags) <= 0 {
-		return
+		return nil
 	}
 	sep := ""
 	switch {
@@ -89,22 +95,30 @@ func HandleSearchTags(pid int64, kind, preTags string) {
 		sep = "、"
 	}
 	if sep == "" {
-		AddSearchTagScore(pid, kind, preTags)
-		return
+		return addSearchTagScoreDB(database, pid, kind, preTags)
 	}
 	for _, t := range strings.Split(preTags, sep) {
-		AddSearchTagScore(pid, kind, t)
+		if err := addSearchTagScoreDB(database, pid, kind, t); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // AddSearchTagScore 标签分值累加, 不存在则新增
 func AddSearchTagScore(pid int64, kind, value string) {
+	if err := addSearchTagScoreDB(db.Mdb, pid, kind, value); err != nil {
+		log.Println("Save SearchTag Failed: ", err)
+	}
+}
+
+func addSearchTagScoreDB(database *gorm.DB, pid int64, kind, value string) error {
 	value = strings.TrimSpace(value)
 	if len(value) <= 0 {
-		return
+		return nil
 	}
 	tag := SearchTag{Pid: pid, Kind: kind, Name: value, Value: value, Score: 1}
-	err := db.Mdb.Clauses(clause.OnConflict{
+	return database.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "pid"}, {Name: "kind"}, {Name: "value"}},
 		// sqlite 与 postgres 均可使用列引用的自增写法
 		DoUpdates: clause.Assignments(map[string]interface{}{
@@ -112,9 +126,6 @@ func AddSearchTagScore(pid int64, kind, value string) {
 			"name":  tag.Name,
 		}),
 	}).Create(&tag).Error
-	if err != nil {
-		log.Println("Save SearchTag Failed: ", err)
-	}
 }
 
 // GetTagsByTitle 返回指定分类与标签类型下的标签取值

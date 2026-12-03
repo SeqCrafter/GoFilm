@@ -1,6 +1,7 @@
 package spider
 
 import (
+	"fmt"
 	"net/url"
 	"server/model/collect"
 	"server/model/system"
@@ -136,5 +137,9 @@ func (cr *categoryResolver) targets() []collectTarget {
 
 // GetRemoteClassList 获取采集站的原始分类列表
 func GetRemoteClassList(s *system.FilmSource) ([]collect.FilmClass, error) {
-	return spiderCore.GetClassList(util.RequestInfo{Uri: s.Uri, Params: url.Values{}})
+	core := collectorFor(s)
+	if core == nil {
+		return nil, fmt.Errorf("不支持的采集接口格式: %d", s.ResultModel)
+	}
+	return core.GetClassList(util.RequestInfo{Uri: s.Uri, Params: url.Values{}})
 }

@@ -131,6 +131,9 @@ func TestJuliangSourceMigrationFreshAndRollback(t *testing.T) {
 
 func TestPlaybackSourceUpdatesAndLegacySlaveColumn(t *testing.T) {
 	setupSourceMigrationDB(t)
+	if err := InitFilmManage(db.Mdb); err != nil {
+		t.Fatal(err)
+	}
 	movie := MovieDetail{Mid: 648699567637856689, Name: "fixture", PlayFrom: FromList{"jlplayer"}, PlayList: MoviePlayList{{{Episode: "1", Link: "https://example.invalid/player"}}}}
 	if err := UpsertMovieDetails([]MovieDetail{movie}); err != nil {
 		t.Fatal(err)

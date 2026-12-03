@@ -59,6 +59,7 @@
       </template>
       <template #cell-actions="{ row }">
         <span class="admin-actions">
+          <UiButton circle size="sm" icon="edit" title="编辑影片" @click="editFilm(row.mid)"><span class="admin-action-label">编辑</span></UiButton>
           <UiButton circle size="sm" icon="external" title="前台查看" @click="viewFilm(row.mid)"><span class="admin-action-label">查看</span></UiButton>
           <UiButton circle size="sm" variant="success" icon="refresh" title="重新采集" @click="updateFilm(row.mid)"><span class="admin-action-label">重采</span></UiButton>
           <UiButton circle size="sm" variant="danger" icon="delete" title="删除" @click="delFilm(row)"><span class="admin-action-label">删除</span></UiButton>
@@ -76,6 +77,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ApiGet } from '@/utils/request'
 import { fmt } from '@/utils/format'
 import { toast } from '@/utils/toast'
@@ -176,9 +178,11 @@ const resetFilter = () => {
   getFilmPage()
 }
 
-const viewFilm = (mid: number) => window.open(`/vod/detail?id=${mid}`, '_blank', 'noopener')
+const router = useRouter()
+const editFilm = (mid: string) => router.push(`/admin/film/edit/${encodeURIComponent(mid)}`)
+const viewFilm = (mid: string) => window.open(`/vod/detail?id=${encodeURIComponent(mid)}`, '_blank', 'noopener')
 
-const updateFilm = (mid: number) => {
+const updateFilm = (mid: string) => {
   ApiGet('/manage/spider/update/single', { ids: mid }).then((resp: any) => toast.result(resp))
 }
 

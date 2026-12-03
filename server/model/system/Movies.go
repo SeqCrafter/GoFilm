@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // Movie 影片基本信息
@@ -65,37 +64,39 @@ type FromList []string
 
 // MovieDetail 影片详情信息
 type MovieDetail struct {
-	Id           int64         `json:"id,string" gorm:"primaryKey"`                  //影片Id
-	Mid          int64         `json:"mid,string" gorm:"uniqueIndex:idx_detail_mid"` //采集站影片ID
-	Cid          int64         `json:"cid" gorm:"index:idx_detail_cid"`              //分类ID
-	Pid          int64         `json:"pid" gorm:"index:idx_detail_pid"`              //一级分类ID
-	Name         string        `json:"name" gorm:"type:text"`                        //片名
-	Picture      string        `json:"picture" gorm:"type:text"`                     //简介图片
-	SubTitle     string        `json:"subTitle"`                                     //子标题
-	CName        string        `json:"cName"`                                        //分类名称
-	EnName       string        `json:"enName"`                                       //英文名
-	Initial      string        `json:"initial"`                                      //首字母
-	ClassTag     string        `json:"classTag"`                                     //分类标签
-	Actor        string        `json:"actor" gorm:"type:text"`                       //主演
-	Director     string        `json:"director"`                                     //导演
-	Writer       string        `json:"writer"`                                       //作者
-	Blurb        string        `json:"blurb" gorm:"type:text"`                       //简介, 残缺,不建议使用
-	Remarks      string        `json:"remarks"`                                      // 更新情况
-	ReleaseDate  string        `json:"releaseDate"`                                  //上映时间
-	Area         string        `json:"area"`                                         // 地区
-	Language     string        `json:"language"`                                     //语言
-	Year         string        `json:"year"`                                         //年份
-	State        string        `json:"state"`                                        //影片状态 正片|预告...
-	UpdateTime   string        `json:"updateTime"`                                   //更新时间
-	AddTime      int64         `json:"addTime"`                                      //资源添加时间戳
-	DbId         int64         `json:"dbId" gorm:"index:idx_detail_dbid"`            //豆瓣id
-	DbScore      string        `json:"dbScore"`                                      // 豆瓣评分
-	Hits         int64         `json:"hits"`                                         //影片热度
-	Content      string        `json:"content" gorm:"type:text"`                     //内容简介
-	PlayFrom     FromList      `json:"playFrom" gorm:"type:text"`                    // 播放来源
-	DownFrom     string        `json:"DownFrom"`                                     //下载来源 例: http
-	PlayList     MoviePlayList `json:"playList" gorm:"type:text"`                    //播放地址url
-	DownloadList MoviePlayList `json:"downloadList" gorm:"type:text"`                // 下载url地址
+	Id           int64         `json:"id,string" gorm:"primaryKey;index:idx_detail_dedup,priority:2"` //影片Id
+	Mid          int64         `json:"mid,string" gorm:"uniqueIndex:idx_detail_mid"`                  //采集站影片ID
+	Cid          int64         `json:"cid" gorm:"index:idx_detail_cid"`                               //分类ID
+	Pid          int64         `json:"pid" gorm:"index:idx_detail_pid"`                               //一级分类ID
+	Name         string        `json:"name" gorm:"type:text"`                                         //片名
+	Picture      string        `json:"picture" gorm:"type:text"`                                      //简介图片
+	SubTitle     string        `json:"subTitle"`                                                      //子标题
+	CName        string        `json:"cName"`                                                         //分类名称
+	EnName       string        `json:"enName"`                                                        //英文名
+	Initial      string        `json:"initial"`                                                       //首字母
+	ClassTag     string        `json:"classTag"`                                                      //分类标签
+	Actor        string        `json:"actor" gorm:"type:text"`                                        //主演
+	Director     string        `json:"director"`                                                      //导演
+	Writer       string        `json:"writer"`                                                        //作者
+	Blurb        string        `json:"blurb" gorm:"type:text"`                                        //简介, 残缺,不建议使用
+	Remarks      string        `json:"remarks"`                                                       // 更新情况
+	ReleaseDate  string        `json:"releaseDate"`                                                   //上映时间
+	Area         string        `json:"area"`                                                          // 地区
+	Language     string        `json:"language"`                                                      //语言
+	Year         string        `json:"year"`                                                          //年份
+	State        string        `json:"state"`                                                         //影片状态 正片|预告...
+	UpdateTime   string        `json:"updateTime"`                                                    //更新时间
+	AddTime      int64         `json:"addTime"`                                                       //资源添加时间戳
+	DbId         int64         `json:"dbId" gorm:"index:idx_detail_dbid"`                             //豆瓣id
+	DbScore      string        `json:"dbScore"`                                                       // 豆瓣评分
+	Hits         int64         `json:"hits"`                                                          //影片热度
+	Content      string        `json:"content" gorm:"type:text"`                                      //内容简介
+	PlayFrom     FromList      `json:"playFrom" gorm:"type:text"`                                     // 播放来源
+	DownFrom     string        `json:"DownFrom"`                                                      //下载来源 例: http
+	PlayList     MoviePlayList `json:"playList" gorm:"type:text"`                                     //播放地址url
+	DownloadList MoviePlayList `json:"downloadList" gorm:"type:text"`                                 // 下载url地址
+	SourceID     string        `json:"sourceId" gorm:"size:191;not null;default:'';index:idx_detail_source"`
+	Revision     int64         `json:"revision" gorm:"not null;default:0"`
 }
 
 type SlaveMovieInfo struct {
@@ -121,10 +122,8 @@ func (m *SlaveMovieInfo) TableName() string {
 
 // CreateMovieDetailTable 创建存储检索信息的数据表
 func CreateMovieDetailTable() {
-	if !ExistMovieDetailTable() {
-		if err := db.Mdb.AutoMigrate(&MovieDetail{}); err != nil {
-			log.Println("Create Table MovieDetailsTable Failed: ", err)
-		}
+	if err := InitFilmManage(db.Mdb); err != nil {
+		log.Println("Initialize MovieDetails Failed: ", err)
 	}
 }
 
@@ -238,55 +237,23 @@ func toBytes(value interface{}) ([]byte, bool) {
 // =================================== Spider数据处理 ========================================================
 
 // SaveDetails 批量保存影片详情与检索信息
-func SaveDetails(ml []MovieDetail) (err error) {
-	if len(ml) <= 0 {
-		return nil
-	}
-	if err = db.Mdb.CreateInBatches(&ml, 200).Error; err != nil {
-		log.Println("影片详情信息保存失败: ", err)
-		return err
-	}
-	BatchSaveSearchInfo(ml)
-	return err
+func SaveDetails(ml []MovieDetail) error {
+	return UpsertMovieDetails(ml)
 }
 
 // UpsertMovieDetails 采集到的影片详情直接写入数据表, 已存在则更新
 func UpsertMovieDetails(ml []MovieDetail) error {
-	if len(ml) <= 0 {
-		return nil
-	}
-	err := db.Mdb.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "mid"}},
-		DoUpdates: clause.AssignmentColumns([]string{"play_list", "play_from", "download_list", "remarks", "state",
-			"update_time", "add_time", "db_score", "hits", "picture", "content", "class_tag"}),
-	}).CreateInBatches(&ml, 200).Error
-	if err != nil {
-		log.Println("影片详情信息保存失败: ", err)
-	}
-	return err
+	return collectFilmDetails(db.Mdb, ml)
 }
 
 // SaveDetail 保存单部影片信息
-func SaveDetail(m MovieDetail) (err error) {
-	// 1. 保存影片详情信息
-	if err = UpsertMovieDetails([]MovieDetail{m}); err != nil {
-		return err
-	}
-	// 2. 转换 detail信息 并保存检索信息
-	return SaveSearchInfo(ConvertSearchInfo(m))
+func SaveDetail(m MovieDetail) error {
+	return UpsertMovieDetails([]MovieDetail{m})
 }
 
 // BatchUpdateDetails 保存或更新detail数据
-func BatchUpdateDetails(ml []MovieDetail) (err error) {
-	if err = UpsertMovieDetails(ml); err != nil {
-		return err
-	}
-	for _, m := range ml {
-		if err := SaveSearchInfo(ConvertSearchInfo(m)); err != nil {
-			log.Println("Save SearchInfo Failed: ", err)
-		}
-	}
-	return nil
+func BatchUpdateDetails(ml []MovieDetail) error {
+	return UpsertMovieDetails(ml)
 }
 
 // ExistMovieDetailByMid 通过mid判断是否存在对应信息
@@ -385,8 +352,14 @@ func DelSlaveInfoBySid(id string) {
 // ExistSlaveMovieInfo 查询对应记录, 如果存在则返还id, 不存在则返还 0
 func ExistSlaveMovieInfo(s SlaveMovieInfo) int64 {
 	var id int64
-	if err := db.Mdb.Model(&SlaveMovieInfo{}).Select("id").
-		Where("sid = ? AND (mid = ? OR db_id = ?)", s.Sid, s.Mid, s.DbId).First(&id).Error; err != nil {
+	query := db.Mdb.Model(&SlaveMovieInfo{}).Select("id").Where("sid = ?", s.Sid)
+	// 未提供豆瓣 ID 的资源不能通过 db_id=0 匹配到同站的其他影片。
+	if s.DbId > 0 {
+		query = query.Where("mid = ? OR db_id = ?", s.Mid, s.DbId)
+	} else {
+		query = query.Where("mid = ?", s.Mid)
+	}
+	if err := query.First(&id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0
 		}

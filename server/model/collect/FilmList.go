@@ -61,9 +61,9 @@ type RssL struct {
 }
 type FilmListPageX struct {
 	XMLName     xml.Name    `xml:"list"`
-	Page        any         `xml:"page,attr"`
+	Page        string      `xml:"page,attr"`
 	PageCount   int         `xml:"pagecount,attr"`
-	PageSize    any         `xml:"pagesize,attr"`
+	PageSize    string      `xml:"pagesize,attr"`
 	RecordCount int         `xml:"recordcount,attr"`
 	Videos      []VideoList `xml:"video"`
 }
@@ -86,6 +86,7 @@ type ClassXL struct {
 type ClassX struct {
 	XMLName xml.Name `xml:"ty"`
 	ID      int64    `xml:"id,attr"`
+	Pid     int64    `xml:"pid,attr"`
 	Value   string   `xml:",chardata"`
 }
 

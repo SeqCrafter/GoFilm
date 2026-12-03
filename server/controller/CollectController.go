@@ -92,8 +92,8 @@ func FilmSourceUpdate(c *gin.Context) {
 		system.Failed("数据异常,资源站信息不存在", c)
 		return
 	}
-	// 如果 uri发生变更则执行spider测试
-	if fs.Uri != s.Uri {
+	// 接口地址或格式变更都必须按新的配置验证。
+	if fs.Uri != s.Uri || fs.ResultModel != s.ResultModel {
 		// 执行 spider
 		if err := spider.CollectApiTest(s); err != nil {
 			system.Failed("资源接口测试失败, 请确认更新的数据接口是否有效: "+err.Error(), c)

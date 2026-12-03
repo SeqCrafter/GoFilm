@@ -16,6 +16,7 @@ import (
 */
 
 type FilmCollect interface {
+	GetClassList(r util.RequestInfo) ([]collect.FilmClass, error)
 	// GetCategoryTree 获取影视分类数据
 	GetCategoryTree(r util.RequestInfo) (*system.CategoryTree, error)
 	// GetPageCount 获取API接口的分页页数
