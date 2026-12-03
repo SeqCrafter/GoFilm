@@ -120,9 +120,9 @@ func addSearchTagScoreDB(database *gorm.DB, pid int64, kind, value string) error
 	tag := SearchTag{Pid: pid, Kind: kind, Name: value, Value: value, Score: 1}
 	return database.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "pid"}, {Name: "kind"}, {Name: "value"}},
-		// sqlite 与 postgres 均可使用列引用的自增写法
+		// PostgreSQL 的冲突更新同时可见目标行和 excluded 行，需明确读取目标行的分值。
 		DoUpdates: clause.Assignments(map[string]interface{}{
-			"score": gorm.Expr("score + 1"),
+			"score": gorm.Expr("? + 1", clause.Column{Table: clause.CurrentTable, Name: "score"}),
 			"name":  tag.Name,
 		}),
 	}).Create(&tag).Error
