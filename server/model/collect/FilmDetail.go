@@ -3,6 +3,9 @@ package collect
 import (
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
+	"strconv"
+	"strings"
 )
 
 /*
@@ -109,16 +112,35 @@ type FilmDetail struct {
 	TypeName         string `json:"type_name"`          // 分类名称
 }
 
-// UnmarshalJSON 兼容巨量数字型 vod_serial 与传统接口的字符串型字段。
+// UnmarshalJSON 兼容资源接口中 vod_serial 和 vod_score_num 的数字、字符串表示。
 func (fd *FilmDetail) UnmarshalJSON(data []byte) error {
 	type plain FilmDetail
 	var v struct {
 		*plain
-		Serial json.RawMessage `json:"vod_serial"`
+		Serial   json.RawMessage `json:"vod_serial"`
+		ScoreNum json.RawMessage `json:"vod_score_num"`
 	}
 	v.plain = (*plain)(fd)
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
+	}
+	fd.VodScoreNum = 0
+	if len(v.ScoreNum) > 0 && string(v.ScoreNum) != "null" {
+		if v.ScoreNum[0] == '"' {
+			var value string
+			if err := json.Unmarshal(v.ScoreNum, &value); err != nil {
+				return err
+			}
+			if value = strings.TrimSpace(value); value != "" {
+				n, err := strconv.ParseInt(value, 10, 64)
+				if err != nil {
+					return fmt.Errorf("vod_score_num 解析失败: %w", err)
+				}
+				fd.VodScoreNum = n
+			}
+		} else if err := json.Unmarshal(v.ScoreNum, &fd.VodScoreNum); err != nil {
+			return fmt.Errorf("vod_score_num 解析失败: %w", err)
+		}
 	}
 	fd.VodSerial = ""
 	if len(v.Serial) == 0 || string(v.Serial) == "null" {

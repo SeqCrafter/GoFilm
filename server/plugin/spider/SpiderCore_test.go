@@ -48,7 +48,7 @@ func TestCollectPageAndCategoryRequests(t *testing.T) {
 		}
 		pages = append(pages, q.Get("pg"))
 		mid, _ := strconv.Atoi(q.Get("pg"))
-		fmt.Fprintf(w, `{"code":1,"pagecount":2,"limit":1,"list":[{"vod_id":%d,"vod_douban_id":%d,"vod_name":"fixture-%d","vod_serial":0,"vod_play_from":"jlm3u8","vod_play_note":"","vod_play_url":"全集$https://example.invalid/%d/smart.m3u8"}]}`, mid, mid, mid, mid)
+		fmt.Fprintf(w, `{"code":1,"pagecount":2,"limit":1,"list":[{"vod_id":%d,"vod_douban_id":%d,"vod_name":"fixture-%d","vod_serial":0,"vod_score_num":"123","vod_play_from":"jlm3u8","vod_play_note":"","vod_play_url":"全集$https://example.invalid/%d/smart.m3u8"}]}`, mid, mid, mid, mid)
 	}))
 	defer server.Close()
 	source := system.FilmSource{Id: "fixture", Uri: server.URL + "?sample=keep&limit=1", Grade: system.SlaveCollect}
