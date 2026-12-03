@@ -17,6 +17,8 @@ type BasicConfig struct {
 	Notice   string `json:"notice"`   // 首页滚动公告, 为空时前台显示默认欢迎语
 	State    bool   `json:"state"`    // 网站状态 开启 || 关闭
 	Hint     string `json:"hint"`     // 网站关闭提示
+	// PlayerURL 前台 iframe 播放器地址, 支持 {url} 占位; 为空时使用内置的巨量解析入口
+	PlayerURL string `json:"playerUrl"`
 }
 
 // Banner 首页横幅信息

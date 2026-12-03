@@ -20,11 +20,14 @@
       <template #cell-status="{ row }"><UiTag :type="row.status === 0 ? 'success' : 'danger'">{{ row.status === 0 ? '正常' : '已禁用' }}</UiTag></template>
       <template #cell-createdAt="{ row }">{{ dateText(row.createdAt) }}</template>
       <template #cell-actions="{ row }">
-        <UiButton size="sm" :variant="row.status === 0 ? 'danger' : 'success'" :loading="busy === row.id"
-                  :disabled="busy !== null || (row.id === authState.user?.id && row.status === 0)"
-                  :title="row.id === authState.user?.id ? '不能禁用当前登录账号' : ''" @click="changeStatus(row)">
-          {{ row.status === 0 ? '禁用' : '启用' }}
-        </UiButton>
+        <span class="admin-actions">
+          <UiButton size="sm" @click="openEdit(row)">编辑</UiButton>
+          <UiButton size="sm" :variant="row.status === 0 ? 'danger' : 'success'" :loading="busy === row.id"
+                    :disabled="busy !== null || (row.id === authState.user?.id && row.status === 0)"
+                    :title="row.id === authState.user?.id ? '不能禁用当前登录账号' : ''" @click="changeStatus(row)">
+            {{ row.status === 0 ? '禁用' : '启用' }}
+          </UiButton>
+        </span>
       </template>
     </UiTable>
     <div class="admin-toolbar">
@@ -33,18 +36,35 @@
                     :page-sizes="[10, 20, 50]" jumper @change="load"/>
     </div>
     <p class="admin-note">禁用用户将立即撤销登录凭证；重新启用后，用户需再次登录。</p>
+
+    <UiDialog v-model="edit.open" title="编辑用户" width="480px">
+      <UiField label="用户名"><UiInput :model-value="edit.userName" disabled/></UiField>
+      <UiField label="昵称" hint="最多 20 个字符，留空时使用用户名">
+        <UiInput v-model="edit.nickName" placeholder="显示名称"/>
+      </UiField>
+      <UiField label="邮箱" hint="可用于登录，不能与其它账号的用户名或邮箱重复">
+        <UiInput v-model="edit.email" placeholder="选填" clearable/>
+      </UiField>
+      <UiField label="角色" :hint="editingSelf ? '不能修改当前登录账号的角色' : '管理员可进入后台并访问全部管理接口'">
+        <UiRadioGroup v-model="edit.role" :options="editRoleOptions"/>
+      </UiField>
+      <template #footer>
+        <UiButton @click="edit.open = false">取消</UiButton>
+        <UiButton variant="primary" :loading="edit.loading" @click="saveEdit">保存</UiButton>
+      </template>
+    </UiDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { listManagedUsers, changeManagedUserStatus } from '@/api/communityManage'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { listManagedUsers, changeManagedUserStatus, updateManagedUser } from '@/api/communityManage'
 import type { ManagedUser } from '@/api/communityManage'
 import { authState } from '@/utils/token'
 import { toast } from '@/utils/toast'
 import { confirm } from '@/utils/confirm'
-import { UiButton, UiInput, UiPageHead, UiPagination, UiSelect, UiTable, UiTag } from '@/components/ui'
-import type { UiColumn } from '@/components/ui'
+import { UiButton, UiDialog, UiField, UiInput, UiPageHead, UiPagination, UiRadioGroup, UiSelect, UiTable, UiTag } from '@/components/ui'
+import type { UiColumn, UiOption } from '@/components/ui'
 
 const columns: UiColumn[] = [
   { key: 'id', label: 'ID', width: '64px' },
@@ -122,4 +142,36 @@ const changeStatus = async (user: ManagedUser) => {
 }
 onMounted(load)
 onBeforeUnmount(() => { sequence++ })
+
+// 编辑昵称、邮箱与角色: 角色不能修改当前登录账号, 也不能降级最后一个可用管理员(服务端校验)
+const edit = reactive({ open: false, loading: false, id: 0, userName: '', nickName: '', email: '', role: 'member' })
+const editingSelf = computed(() => edit.id === authState.user?.id)
+const editRoleOptions = computed<UiOption[]>(() => [
+  { label: '管理员', value: 'admin', disabled: editingSelf.value, hint: editingSelf.value ? '不能修改当前登录账号的角色' : '' },
+  { label: '普通用户', value: 'member', disabled: editingSelf.value, hint: editingSelf.value ? '不能修改当前登录账号的角色' : '' },
+])
+const openEdit = (user: ManagedUser) => {
+  if (busy.value !== null) return
+  Object.assign(edit, {
+    open: true, loading: false, id: user.id, userName: user.userName,
+    nickName: user.nickName || '', email: user.email || '', role: user.role,
+  })
+}
+const saveEdit = async () => {
+  if (edit.loading) return
+  edit.loading = true
+  try {
+    const resp = await updateManagedUser({
+      id: edit.id, nickName: edit.nickName.trim(), email: edit.email.trim(), role: edit.role,
+    })
+    if (toast.result(resp, '用户信息已更新')) {
+      edit.open = false
+      await load()
+    }
+  } catch {
+    // 请求层已统一显示网络和鉴权错误。
+  } finally {
+    edit.loading = false
+  }
+}
 </script>

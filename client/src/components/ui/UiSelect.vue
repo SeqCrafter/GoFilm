@@ -276,10 +276,7 @@ onBeforeUnmount(closeMenu)
   font-size: 12.5px;
 }
 
-.ui-select--sm .ui-control__native {
-  height: 28px;
-}
-
+/* 可搜索下拉内嵌的输入框不能撑高控件, 否则会比 UiInput/UiButton 高出一截 */
 .ui-select__value {
   display: flex;
   flex-wrap: wrap;
@@ -288,11 +285,19 @@ onBeforeUnmount(closeMenu)
   flex: 1 1 auto;
   min-width: 0;
   min-height: 34px;
-  padding: 3px 0;
+  padding: 2px 0;
+}
+
+.ui-select__value .ui-control__native {
+  height: 30px;
 }
 
 .ui-select--sm .ui-select__value {
   min-height: 28px;
+}
+
+.ui-select--sm .ui-select__value .ui-control__native {
+  height: 24px;
 }
 
 .ui-select__text {

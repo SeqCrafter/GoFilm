@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { juliangPlayerUrl, JULIANG_PLAYER_ORIGINS } from './juliangPlayer.ts'
+import { buildPlayerUrl, juliangPlayerUrl, JULIANG_PLAYER_ORIGINS } from './juliangPlayer.ts'
 
 test('智能地址及签名参数恰好编码一次', () => {
   const source = 'https://media.example/public/playback/token/smart.m3u8?sign=a%2Fb&key=x+y$z'
@@ -30,4 +30,17 @@ test('拒绝空地址、非法地址和非 HTTP 协议', () => {
     assert.equal(juliangPlayerUrl(source, 'jlplayer'), '')
     assert.equal(juliangPlayerUrl(source, 'jlm3u8'), '')
   }
+})
+
+test('后台配置的播放器地址支持 {url} 模板与只填域名', () => {
+  const source = 'https://media.example/video.mp4?token=abc%2Bdef'
+  assert.equal(buildPlayerUrl(source, 'jlm3u8', 'https://my.example/play?u={url}&autoplay=1'),
+      `https://my.example/play?u=${encodeURIComponent(source)}&autoplay=1`)
+  const byOrigin = new URL(buildPlayerUrl(source, 'jlm3u8', 'https://my.example/'))
+  assert.equal(byOrigin.origin, 'https://my.example')
+  assert.equal(byOrigin.pathname, '/parse')
+  assert.equal(byOrigin.searchParams.get('url'), source)
+  // 配置异常时回退到内置入口, 完整播放页仍然直出
+  assert.equal(new URL(buildPlayerUrl(source, 'jlm3u8', 'javascript:alert(1)')).origin, JULIANG_PLAYER_ORIGINS[0])
+  assert.equal(buildPlayerUrl(source, 'jlplayer', 'https://my.example/play?u={url}'), source)
 })

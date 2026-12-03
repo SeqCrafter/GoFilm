@@ -144,6 +144,86 @@ func ChangeManagedUserStatus(actorID, userID uint, status int) error {
 	})
 }
 
+// ManagedUserUpdate 后台修改用户资料的参数
+type ManagedUserUpdate struct {
+	ID       uint   `json:"id"`
+	NickName string `json:"nickName"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+}
+
+// UpdateManagedUser 后台修改昵称、邮箱与角色。角色变更沿用状态变更的事务与行锁，
+// 保证"最后一个可用管理员"不会被降级；邮箱与用户名共用登录入口，需要保持全局唯一。
+func UpdateManagedUser(actorID uint, req ManagedUserUpdate) error {
+	if req.ID == 0 {
+		return errors.New("用户参数异常")
+	}
+	req.NickName = strings.TrimSpace(req.NickName)
+	req.Email = strings.TrimSpace(req.Email)
+	if utf8.RuneCountInString(req.NickName) > 20 {
+		return errors.New("昵称不能超过 20 个字符")
+	}
+	if req.Email != "" && !emailReg.MatchString(req.Email) {
+		return errors.New("邮箱格式不正确")
+	}
+	if req.Role != system.RoleAdmin && req.Role != system.RoleMember {
+		return errors.New("角色参数异常")
+	}
+	if actorID == req.ID && req.Role != system.RoleAdmin {
+		return errors.New("不能修改当前登录账号的角色")
+	}
+	return db.Mdb.Transaction(func(tx *gorm.DB) error {
+		// 按固定顺序锁定管理员行，串行化管理员变更。SQLite 不支持 FOR UPDATE，
+		// 先获取写锁，避免并发读后写导致最后管理员校验失效。
+		if tx.Dialector.Name() == "sqlite" {
+			if err := tx.Model(&system.User{}).Where("id = ?", actorID).UpdateColumn("status", gorm.Expr("status")).Error; err != nil {
+				return err
+			}
+		}
+		var admins []system.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("role = ?", system.RoleAdmin).Order("id").Find(&admins).Error; err != nil {
+			return err
+		}
+		actorValid, activeAdmins := false, 0
+		for _, admin := range admins {
+			if admin.Status == system.UserEnabled {
+				activeAdmins++
+				actorValid = actorValid || admin.ID == actorID
+			}
+		}
+		if !actorValid {
+			return errors.New("无后台管理权限")
+		}
+		var user system.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, req.ID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("用户不存在")
+			}
+			return err
+		}
+		if user.Role == system.RoleAdmin && req.Role != system.RoleAdmin && user.Status == system.UserEnabled && activeAdmins <= 1 {
+			return errors.New("不能降级最后一个可用管理员")
+		}
+		// 邮箱与用户名共用登录入口，不能与其它账号的两列冲突
+		if req.Email != "" {
+			var count int64
+			if err := tx.Model(&system.User{}).Where("id <> ? AND (user_name = ? OR email = ?)", req.ID, req.Email, req.Email).
+				Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return errors.New("邮箱已被其它账号使用")
+			}
+		}
+		// 昵称留空时回落到用户名，与注册时的默认值保持一致
+		nickName := req.NickName
+		if nickName == "" {
+			nickName = user.UserName
+		}
+		return tx.Model(&user).Updates(map[string]any{"nick_name": nickName, "email": req.Email, "role": req.Role}).Error
+	})
+}
+
 func ListManagedComments(filter CommentManageFilter, current, pageSize int) ([]ManagedComment, system.Page, error) {
 	page, err := managementPage(current, pageSize)
 	if err != nil {

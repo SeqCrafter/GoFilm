@@ -545,6 +545,85 @@ func GetMultiplePlay(mIds []string, dbId int64) []SlaveMovieInfo {
 
 // ============================ 数据处理 ==================================================
 
+// 批量热度匹配结果状态
+const (
+	FilmHitsUpdated   = "updated"   // 名称精确命中
+	FilmHitsSimilar   = "similar"   // 模糊命中, 名称与输入略有差异
+	FilmHitsAmbiguous = "ambiguous" // 模糊匹配到多个候选, 未做修改
+	FilmHitsMissing   = "missing"   // 未匹配到影片
+)
+
+// FilmHitsResult 单个名称的批量热度处理结果
+type FilmHitsResult struct {
+	Name    string   `json:"name"`              // 输入的名称
+	Status  string   `json:"status"`            // 处理状态
+	Count   int      `json:"count"`             // 更新成功的影片数量
+	Hits    int64    `json:"hits"`              // 更新后的热度
+	Matches []string `json:"matches,omitempty"` // 实际命中的影片名称, 候选冲突时为候选列表
+}
+
+// BatchUpdateFilmHits 按影片名称批量调整热度。add 为 true 时在原有热度上累加,
+// 否则直接设为 hits; refresh 为 true 时把 search 表的更新时间刷新为 now,
+// 使影片进入按周期统计的热播榜。热度同时写入详情表与检索表, 榜单读取的是检索表。
+func BatchUpdateFilmHits(names []string, hits int64, add, refresh bool, now int64) ([]FilmHitsResult, error) {
+	results := make([]FilmHitsResult, 0, len(names))
+	err := db.Mdb.Transaction(func(tx *gorm.DB) error {
+		for _, name := range names {
+			var films []MovieDetail
+			if err := tx.Select("id, mid, name, hits").Where("name = ?", name).Find(&films).Error; err != nil {
+				return err
+			}
+			status := FilmHitsUpdated
+			// 没有精确命中时退回模糊匹配, 只在唯一命中时采用, 避免误改同系列影片
+			if len(films) == 0 {
+				if err := tx.Select("id, mid, name, hits").Where("name LIKE ?", likeKeyword(name)).Limit(6).Find(&films).Error; err != nil {
+					return err
+				}
+				status = FilmHitsSimilar
+			}
+			if len(films) == 0 {
+				results = append(results, FilmHitsResult{Name: name, Status: FilmHitsMissing})
+				continue
+			}
+			if status == FilmHitsSimilar && len(films) > 1 {
+				candidates := make([]string, 0, len(films))
+				for _, f := range films {
+					candidates = append(candidates, f.Name)
+				}
+				results = append(results, FilmHitsResult{Name: name, Status: FilmHitsAmbiguous, Matches: candidates})
+				continue
+			}
+			result := FilmHitsResult{Name: name, Status: status, Count: len(films)}
+			for _, film := range films {
+				value := hits
+				if add {
+					value += film.Hits
+				}
+				if err := tx.Model(&MovieDetail{}).Where("id = ?", film.Id).Update("hits", value).Error; err != nil {
+					return err
+				}
+				search := map[string]any{"hits": value}
+				if refresh {
+					search["update_stamp"] = now
+				}
+				if err := tx.Model(&SearchInfo{}).Where("mid = ?", film.Mid).Updates(search).Error; err != nil {
+					return err
+				}
+				result.Hits = value
+				if status == FilmHitsSimilar {
+					result.Matches = append(result.Matches, film.Name)
+				}
+			}
+			results = append(results, result)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
 // ConvertSearchInfo 将detail信息处理成 searchInfo
 func ConvertSearchInfo(m MovieDetail) SearchInfo {
 	score, _ := strconv.ParseFloat(m.DbScore, 64)

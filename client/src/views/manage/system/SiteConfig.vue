@@ -24,6 +24,9 @@
       <UiField label="网站描述">
         <UiInput v-model="site.describe" type="textarea" :rows="2"/>
       </UiField>
+      <UiField label="播放器地址" hint="前台 iframe 播放器地址。含 {url} 占位时按模板替换片源, 只填域名时按 <域名>/parse 拼装; 留空使用内置的巨量播放器">
+        <UiInput v-model="site.playerUrl" placeholder="例: https://example.com/parse?url={url}&autoplay=1" clearable/>
+      </UiField>
       <UiField label="首页公告" hint="首页 Hero 下方的滚动公告, 留空时显示默认欢迎语">
         <UiInput v-model="site.notice" type="textarea" :rows="2" placeholder="多段内容可用 · 分隔"/>
       </UiField>
@@ -51,9 +54,10 @@ import { toast } from '@/utils/toast'
 import { confirm } from '@/utils/confirm'
 import { uploadImage } from '@/utils/upload'
 import { Preview } from '@/utils/preview'
+import { refreshSiteConfig } from '@/utils/siteConfig'
 import { UiButton, UiField, UiInput, UiPageHead, UiSwitch, UiUpload } from '@/components/ui'
 
-const blank = () => ({ siteName: '', domain: '', logo: '', keyword: '', describe: '', notice: '', state: true, hint: '' })
+const blank = () => ({ siteName: '', domain: '', logo: '', keyword: '', describe: '', notice: '', state: true, hint: '', playerUrl: '' })
 const site = ref(blank())
 const saving = ref(false)
 const uploading = ref(false)
@@ -69,7 +73,11 @@ const updateBasicConfig = () => {
   if (!site.value.siteName.trim()) return toast.error('网站名称不能为空')
   saving.value = true
   ApiPost('/manage/config/basic/update', site.value).then((resp: any) => {
-    if (toast.result(resp)) getBasicInfo()
+    if (toast.result(resp)) {
+      // 前台缓存的站点配置立即失效, 播放页下次打开使用新地址
+      refreshSiteConfig()
+      getBasicInfo()
+    }
   }).finally(() => (saving.value = false))
 }
 

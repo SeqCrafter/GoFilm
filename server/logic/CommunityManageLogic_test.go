@@ -306,3 +306,54 @@ func TestManageCommentsFilterDeleteAndValidation(t *testing.T) {
 		t.Fatalf("orphaned comment cannot be managed: %v %+v", err, orphaned)
 	}
 }
+
+func TestManageUserUpdateProfileAndRole(t *testing.T) {
+	setupActivityTestDB(t)
+	adminToken := seedManagedAdmin(t, 21)
+	r := router.SetupRouter()
+	_, response := managedCall(t, r, http.MethodPost, "/api/manage/user/update", adminToken,
+		`{"id":11,"nickName":"新昵称","email":"new@example.invalid","role":"member"}`)
+	if response.Code != 0 {
+		t.Fatal(response.Msg)
+	}
+	updated := system.GetUserById(11)
+	if updated.NickName != "新昵称" || updated.Email != "new@example.invalid" || updated.Role != system.RoleMember {
+		t.Fatalf("用户资料未更新: %+v", updated)
+	}
+	// 登录同时认用户名和邮箱, 与其它账号用户名冲突的邮箱必须拒绝
+	_, response = managedCall(t, r, http.MethodPost, "/api/manage/user/update", adminToken,
+		`{"id":11,"nickName":"新昵称","email":"two","role":"member"}`)
+	if response.Code == 0 {
+		t.Fatal("与用户名冲突的邮箱被接受")
+	}
+	for _, body := range []string{
+		`{"id":11,"role":"owner"}`,
+		`{"id":21,"role":"member"}`,
+		`{"id":0,"nickName":"x","role":"member"}`,
+		`{"id":11,"email":"bad-email","role":"member"}`,
+		`{"id":999,"role":"member"}`,
+		`{"id":11,"nickName":"123456789012345678901","role":"member"}`,
+	} {
+		_, response = managedCall(t, r, http.MethodPost, "/api/manage/user/update", adminToken, body)
+		if response.Code == 0 {
+			t.Errorf("非法资料更新被接受: %s", body)
+		}
+	}
+	// 昵称留空时回落到用户名, 角色可以提升为管理员
+	_, response = managedCall(t, r, http.MethodPost, "/api/manage/user/update", adminToken,
+		`{"id":11,"nickName":"   ","email":"","role":"admin"}`)
+	if response.Code != 0 {
+		t.Fatal(response.Msg)
+	}
+	updated = system.GetUserById(11)
+	if updated.NickName != "one" || updated.Email != "" || updated.Role != system.RoleAdmin {
+		t.Fatalf("昵称回落或角色变更失败: %+v", updated)
+	}
+	// 普通用户不能调用管理接口
+	memberToken := managedToken(t, 12)
+	_, response = managedCall(t, r, http.MethodPost, "/api/manage/user/update", memberToken,
+		`{"id":12,"nickName":"自己","role":"admin"}`)
+	if response.Code == 0 {
+		t.Fatal("普通用户修改了自己的角色")
+	}
+}

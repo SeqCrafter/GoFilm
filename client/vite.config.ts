@@ -41,7 +41,8 @@ export default defineConfig({
     plugins: [
         vue(),
     ],
-    css: {devSourcemap: true},
+    // 开发环境输出 CSS sourcemap, 便于在 DevTools 中定位样式来源
+    dev: {sourcemap: {js: true, css: true}},
     esbuild: {
         // 生产环境移除 console 和 debugger
         drop: ['console', 'debugger'],

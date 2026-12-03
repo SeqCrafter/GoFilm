@@ -8,6 +8,7 @@ import (
 	"server/plugin/SystemInit"
 	"server/plugin/common/util"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,6 +37,12 @@ func UpdateSiteBasic(c *gin.Context) {
 		}
 		if len(bc.SiteName) <= 0 {
 			system.Failed("网站名称不能为空", c)
+			return
+		}
+		// 播放器地址允许留空(使用内置入口), 非空时必须是 http(s) 链接
+		bc.PlayerURL = strings.TrimSpace(bc.PlayerURL)
+		if !validPlayerURL(bc.PlayerURL) {
+			system.Failed("播放器地址格式异常, 请输入 http(s) 开头的链接", c)
 			return
 		}
 	} else {
@@ -221,6 +228,17 @@ func TopicDel(c *gin.Context) {
 }
 
 // ------------------------------------------------------ 参数校验 ------------------------------------------------------
+// validPlayerURL 校验播放器地址, 空值表示使用内置入口; 只接受 http(s), 含 {url} 占位时先替换为合法链接再校验
+func validPlayerURL(s string) bool {
+	if s == "" {
+		return true
+	}
+	if !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "https://") {
+		return false
+	}
+	return util.ValidURL(strings.ReplaceAll(s, "{url}", "https://example.com/play.mp4"))
+}
+
 func validFilmSource(fs system.FilmSource) error {
 	// 资源名称不能为空 且长度不能超过20
 	if len(fs.Name) <= 0 || len(fs.Name) > 20 {

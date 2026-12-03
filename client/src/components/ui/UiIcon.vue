@@ -44,6 +44,7 @@ const ICONS: Record<string, string[]> = {
   download: ['M12 4v12', 'M7 11l5 5 5-5', 'M4 20h16'],
   folder: ['M3.5 6.5a1 1 0 011-1h5l2 2.5h8a1 1 0 011 1v9.5a1 1 0 01-1 1h-15a1 1 0 01-1-1z'],
   map: ['M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z', 'M9 4v14', 'M15 6v14'],
+  tool: ['M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94z'],
 }
 
 const props = withDefaults(defineProps<{ name: string, size?: number | string }>(), { size: 16 })

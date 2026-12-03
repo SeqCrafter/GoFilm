@@ -46,9 +46,12 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import { plainText } from '@/utils/format'
 import FilmComments from '@/components/media/FilmComments.vue'
 import ShareButton from '@/components/media/ShareButton.vue'
-import { juliangPlayerUrl } from '@/utils/juliangPlayer'
+import { buildPlayerUrl } from '@/utils/juliangPlayer'
+import { loadSiteConfig } from '@/utils/siteConfig'
 const route = useRoute(); const router = useRouter()
 const theater = ref(false)
+// 后台可配置的播放器地址, 为空时使用内置的巨量解析入口
+const playerUrl = ref('')
 const reportOpen = ref(false)
 const reportText = ref('')
 const reporting = ref(false)
@@ -56,7 +59,7 @@ const loaded = ref(false); const activeSource = ref<string | number>(''); const 
 let loadSeq = 0
 const sources = computed<any[]>(() => Array.isArray(detail.value.list) ? detail.value.list : [])
 const currentPlayFrom = computed(() => sources.value.find(s => String(s.id) === String(activeSource.value))?.playFrom || '')
-const iframeSrc = computed(() => juliangPlayerUrl(currentUrl.value, currentPlayFrom.value))
+const iframeSrc = computed(() => buildPlayerUrl(currentUrl.value, currentPlayFrom.value, playerUrl.value))
 const currentEpisodes = computed<any[]>(() => { const s = sources.value.find((x) => String(x.id) === String(activeSource.value)) || sources.value[0]; return Array.isArray(s?.linkList) ? s.linkList : [] })
 const description = computed(() => plainText(detail.value.content))
 const detailLocation = computed(() => ({ path: '/vod/detail', query: { id: String(detail.value.mid) } }))
@@ -148,6 +151,9 @@ const load = async () => {
   } catch { loaded.value = true }
 }
 onMounted(load)
+onMounted(() => {
+  void loadSiteConfig().then((cfg) => { playerUrl.value = String(cfg.playerUrl || '') })
+})
 watch(() => [route.query.id, route.query.sid, route.query.ep], (value, old) => {
   if (old && value.every((part, index) => part === old[index])) return
   if (String(route.query.id) === String(detail.value.mid) && String(route.query.sid) === String(activeSource.value) && Number(route.query.ep) === currentIndex.value && playingEntry) return

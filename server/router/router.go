@@ -99,6 +99,13 @@ func SetupRouter() *gin.Engine {
 			userRoute.GET(`/info`, controller.UserInfo)
 			userRoute.GET(`/list`, controller.ManageUsers)
 			userRoute.POST(`/status`, controller.ManageUserStatus)
+			userRoute.POST(`/update`, controller.ManageUserUpdate)
+		}
+
+		// 后台工具: 目前为批量热度
+		toolRoute := manageRoute.Group(`/tool`)
+		{
+			toolRoute.POST(`/hits`, controller.BatchFilmHits)
 		}
 
 		// 评论管理：现有模型无审核状态，支持检索和管理员删除。

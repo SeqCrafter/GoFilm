@@ -41,6 +41,9 @@ export const listManagedUsers = (params: {
 
 export const changeManagedUserStatus = (id: number, status: number) => ApiPost('/manage/user/status', { id, status })
 
+export const updateManagedUser = (payload: { id: number; nickName: string; email: string; role: string }) =>
+  ApiPost('/manage/user/update', payload)
+
 export const listManagedComments = (params: {
   current: number; pageSize: number; keyword?: string; userId?: number; mid?: string | number; episode?: number
 }) => ApiGet('/manage/comments/list', params) as Promise<ListResponse<ManagedComment>>

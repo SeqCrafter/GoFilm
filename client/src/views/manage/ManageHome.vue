@@ -92,6 +92,9 @@ const groups = [
     { label: '站点配置', path: '/admin/system/webSite', icon: 'settings' },
     { label: '文件上传', path: '/admin/file/upload', icon: 'upload' },
     { label: '开发计划', path: '/admin/plan', icon: 'map' }
+  ] },
+  { title: '工具', items: [
+    { label: '批量热度', path: '/admin/tool/hits', icon: 'tool' }
   ] }
 ]
 const currentSection = computed(() => groups.find(group => group.items.some(item => item.path === route.path))?.title || '工作台')

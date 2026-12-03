@@ -21,6 +21,8 @@ func BasicConfigInit() {
 		Notice:   "如遇卡顿请尝试刷新  ·  本站资源均收集于互联网, 仅供学习交流",
 		State:    true,
 		Hint:     "网站升级中, 暂时无法访问 !!!",
+		// 留空表示使用内置的巨量解析入口
+		PlayerURL: "",
 	}
 	_ = system.SaveSiteBasic(bc)
 }

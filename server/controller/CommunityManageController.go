@@ -48,6 +48,25 @@ func ManageUserStatus(c *gin.Context) {
 	system.SuccessOnlyMsg("用户状态已更新", c)
 }
 
+// ManageUserUpdate 修改用户昵称、邮箱与角色
+func ManageUserUpdate(c *gin.Context) {
+	actorID, ok := activityUserID(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, logic.ActivityMaxBodyBytes)
+	var req logic.ManagedUserUpdate
+	if err := c.ShouldBindJSON(&req); err != nil {
+		system.Failed("用户信息参数异常", c)
+		return
+	}
+	if err := logic.UpdateManagedUser(actorID, req); err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.SuccessOnlyMsg("用户信息已更新", c)
+}
+
 func ManageComments(c *gin.Context) {
 	page, ok := activityPage(c)
 	if !ok {

@@ -33,6 +33,7 @@ const Banners = () => import("../views/manage/system/Banners.vue");
 const TopicManage = () => import("../views/manage/system/TopicManage.vue");
 const UserManage = () => import("../views/manage/user/UserManage.vue");
 const CommentManage = () => import("../views/manage/comment/CommentManage.vue");
+const ToolHits = () => import("../views/manage/tool/ToolHits.vue");
 import { getToken, isAdmin } from "../utils/token";
 import { setPageTitle } from "../utils/pageTitle";
 
@@ -76,6 +77,7 @@ const routes: RouteRecordRaw[] = [
             { path: "system/topic", component: TopicManage, meta: { title: "专题管理" } },
             { path: "user", component: UserManage, meta: { title: "用户管理" } },
             { path: "comments", component: CommentManage, meta: { title: "评论管理" } },
+            { path: "tool/hits", component: ToolHits, meta: { title: "批量热度" } },
             { path: "cron/index", component: CronManage, meta: { title: "定时任务" } },
             { path: "file/upload", component: FileUpload, meta: { title: "文件管理" } },
             { path: "film", component: Film, meta: { title: "影视信息" } },
