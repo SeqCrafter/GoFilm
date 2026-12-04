@@ -92,6 +92,7 @@
                 </p>
                 <RouterLink v-if="user.role === 'admin'" class="dropdown__item" to="/admin/index"
                             @click="userMenu = false">管理后台</RouterLink>
+                <RouterLink class="dropdown__item" to="/me" @click="userMenu = false">账号设置</RouterLink>
                 <RouterLink class="dropdown__item" to="/me/history" @click="userMenu = false">观看记录</RouterLink>
                 <RouterLink class="dropdown__item" to="/me/favorites" @click="userMenu = false">我的收藏</RouterLink>
                 <button class="dropdown__item" type="button" @click="logout">退出登录</button>
@@ -134,6 +135,7 @@
           <RouterLink v-if="!user" class="drawer__link" :to="{ path: '/login', query: { redirect: route.fullPath } }"
                       @click="drawer = false">登录 / 注册</RouterLink>
           <template v-else>
+            <RouterLink class="drawer__link" to="/me" @click="drawer = false">账号设置</RouterLink>
             <RouterLink class="drawer__link" to="/me/history" @click="drawer = false">观看记录</RouterLink>
             <RouterLink class="drawer__link" to="/me/favorites" @click="drawer = false">我的收藏</RouterLink>
             <button class="drawer__link" type="button" @click="logout">退出登录</button>

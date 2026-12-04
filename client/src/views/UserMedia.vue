@@ -1,12 +1,19 @@
 <template>
-  <div class="shell account section" :class="{ 'account--history': isHistory }">
-    <UiPageHead eyebrow="Your Library" :title="isHistory ? '观看记录' : '我的收藏'" :desc="isHistory ? '接着上次的进度继续观看。' : '收藏的影片都在这里。'">
-      <button v-if="isHistory && items.length" class="btn btn-ghost" type="button" @click="clearAll">清空记录</button>
-    </UiPageHead>
-    <div v-if="loading" class="account__state">正在加载…</div>
-    <div v-else-if="failed" class="account__state">加载失败 <button class="text-button" type="button" @click="load(1)">重试</button></div>
-    <EmptyState v-else-if="!items.length" :text="isHistory ? '还没有观看记录' : '还没有收藏影片'"><RouterLink class="btn btn-primary" to="/">去发现影片</RouterLink></EmptyState>
-    <div v-else class="account__grid">
+  <section class="media">
+    <header class="media__head">
+      <div>
+        <h2 class="media__title">{{ isHistory ? '观看记录' : '我的收藏' }}</h2>
+        <p class="media__desc">{{ isHistory ? '接着上次的进度继续观看。' : '收藏的影片都在这里。' }}</p>
+      </div>
+      <button v-if="isHistory && items.length" class="btn btn-ghost btn-sm" type="button" @click="clearAll">清空记录</button>
+    </header>
+
+    <div v-if="loading" class="media__state">正在加载…</div>
+    <div v-else-if="failed" class="media__state">加载失败 <button class="text-button" type="button" @click="load(1)">重试</button></div>
+    <EmptyState v-else-if="!items.length" :text="isHistory ? '还没有观看记录' : '还没有收藏影片'">
+      <RouterLink class="btn btn-primary btn-sm" to="/">去发现影片</RouterLink>
+    </EmptyState>
+    <div v-else class="media__grid">
       <article v-for="entry in items" :key="String(entry.mid)" class="media-card">
         <RouterLink class="media-card__poster" :to="detailLocation(entry)">
           <img v-if="movie(entry)?.picture" :src="movie(entry).picture" :alt="movie(entry)?.name || '影片海报'" loading="lazy" @error="hideImage"/>
@@ -26,14 +33,13 @@
       </article>
     </div>
     <Pagination v-if="paging.pageCount > 1" :current="paging.current" :page-count="paging.pageCount" @change="load"/>
-  </div>
+  </section>
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import UiPageHead from '@/components/ui/UiPageHead.vue'
 import { confirm } from '@/utils/confirm'
 import { toast } from '@/utils/toast'
 import { mediaApi, mediaDate, mediaTime, type FavoriteEntry, type HistoryEntry, type Paging } from '@/utils/userMedia'
@@ -75,26 +81,23 @@ onMounted(() => load())
 watch(isHistory, () => load(1))
 </script>
 <style scoped>
-.account { padding-top: 2rem; }
-.account__state { padding: 5rem 0; text-align:center; color:var(--fg-subtle); }
-.account__grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.5rem 1rem; margin-top:2rem; }
+.media__head { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1.1rem; }
+.media__title { font-family:var(--font-display); font-size:19px; font-weight:600; }
+.media__desc { margin-top:.2rem; color:var(--fg-subtle); font-size:12.5px; }
+.media__state { padding:4rem 0; text-align:center; color:var(--fg-subtle); }
+.media__grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:1.35rem 1rem; }
 .media-card { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--r-md); background:var(--bg-elevated); }
-/* 观看记录使用紧凑海报卡片，不改变收藏页的布局。 */
-.account--history .account__grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:1.25rem 1rem; }
-.account--history .media-card { max-width:200px; }
-.account--history .media-card__info { padding:.65rem; }
-.account--history .media-card__actions { gap:.35rem; margin-top:.6rem; }
 .media-card__poster { position:relative; display:block; aspect-ratio:2/3; overflow:hidden; background:var(--surface-2); }
 .media-card__poster img { width:100%; height:100%; object-fit:cover; transition:transform .3s var(--ease); }
 .media-card__poster:hover img { transform:scale(1.04); }
 .media-card__fallback { display:grid; place-items:center; height:100%; font:2.8rem var(--font-display); color:var(--fg-faint); }
 .media-card__progress { position:absolute; right:0; bottom:0; left:0; height:4px; background:rgb(0 0 0 / .35); }
 .media-card__progress i { display:block; height:100%; background:var(--accent); }
-.media-card__info { padding:.85rem; }
-.media-card__title { display:block; color:var(--fg); font-size:14px; font-weight:600; }
-.media-card__meta { margin:.35rem 0 0; color:var(--fg-subtle); font-size:12px; }
-.media-card__actions { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:.8rem; }
+.media-card__info { padding:.7rem; }
+.media-card__title { display:block; color:var(--fg); font-size:13.5px; font-weight:600; }
+.media-card__meta { margin:.3rem 0 0; color:var(--fg-subtle); font-size:12px; }
+.media-card__actions { display:flex; align-items:center; justify-content:space-between; gap:.45rem; margin-top:.7rem; }
+.media-card__actions .btn { height:30px; padding:0 .7rem; font-size:12.5px; }
 .text-button { color:var(--accent); font-size:12px; }
-@media (max-width:900px) { .account__grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
-@media (max-width:600px) { .account__grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; } .media-card__info { padding:.65rem; } }
+@media (max-width:600px) { .media__grid { gap:1rem .75rem; } .media-card__info { padding:.6rem; } }
 </style>

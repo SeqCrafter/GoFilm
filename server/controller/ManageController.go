@@ -20,8 +20,15 @@ func ManageIndex(c *gin.Context) {
 
 // ------------------------------------------------------ 站点基本配置 ------------------------------------------------------
 
-// SiteBasicConfig  网站基本配置
+// SiteBasicConfig  网站基本配置(前台), Turnstile 私有密钥只在服务端使用, 不下发
 func SiteBasicConfig(c *gin.Context) {
+	bc := logic.ML.GetSiteBasicConfig()
+	bc.TurnstileSecretKey = ""
+	system.Success(bc, "网站基本信息获取成功", c)
+}
+
+// ManageSiteBasicConfig 网站基本配置(后台), 含人机校验私有密钥
+func ManageSiteBasicConfig(c *gin.Context) {
 	system.Success(logic.ML.GetSiteBasicConfig(), "网站基本信息获取成功", c)
 }
 
@@ -43,6 +50,17 @@ func UpdateSiteBasic(c *gin.Context) {
 		bc.PlayerURL = strings.TrimSpace(bc.PlayerURL)
 		if !validPlayerURL(bc.PlayerURL) {
 			system.Failed("播放器地址格式异常, 请输入 http(s) 开头的链接", c)
+			return
+		}
+		// 人机校验的两个密钥必须成对配置, 只填一半会导致注册页没有组件或服务端无法校验
+		bc.TurnstileSiteKey = strings.TrimSpace(bc.TurnstileSiteKey)
+		bc.TurnstileSecretKey = strings.TrimSpace(bc.TurnstileSecretKey)
+		if (bc.TurnstileSiteKey == "") != (bc.TurnstileSecretKey == "") {
+			system.Failed("人机校验的站点密钥与私有密钥需同时填写或同时留空", c)
+			return
+		}
+		if len(bc.TurnstileSiteKey) > 128 || len(bc.TurnstileSecretKey) > 128 {
+			system.Failed("人机校验密钥长度异常, 请重新复制 Cloudflare Turnstile 密钥", c)
 			return
 		}
 	} else {

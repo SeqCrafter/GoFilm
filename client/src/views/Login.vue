@@ -85,6 +85,8 @@
                    autocomplete="new-password" placeholder="再次输入密码"/>
           </label>
 
+          <div v-if="isRegister && turnstileSiteKey" ref="turnstileHost" class="auth__captcha"/>
+
           <button class="btn btn-primary auth__submit" type="submit" :disabled="loading">
             {{ loading ? '请稍候…' : (isRegister ? '注册' : '登录') }}
             <span class="auth__submit-orb">
@@ -108,11 +110,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from '@/utils/toast'
 import { ApiGet, ApiPost } from '@/utils/request'
 import { getToken, setUser } from '@/utils/token'
+import { getGlobalTheme } from '@/utils/theme'
+import { loadTurnstile, type TurnstileApi } from '@/utils/turnstile'
 
 const router = useRouter()
 const route = useRoute()
@@ -123,6 +127,12 @@ const showPwd = ref(false)
 const form = reactive({ userName: '', email: '', password: '', confirm: '' })
 const siteName = ref('GoFilm')
 const posters = ref<string[]>([])
+// Cloudflare Turnstile: 站点密钥由后台下发, 私有密钥只在服务端
+const turnstileSiteKey = ref('')
+const turnstileHost = ref<HTMLElement | null>(null)
+const turnstileToken = ref('')
+let turnstileApi: TurnstileApi | null = null
+let turnstileWidget = ''
 
 // 海报墙分 3 列, 每列首尾相接用于无缝滚动
 const columns = computed(() => {
@@ -145,6 +155,55 @@ const switchMode = (mode: 'login' | 'register') => {
   router.replace({ path: mode === 'login' ? '/login' : '/register', query: route.query })
 }
 
+// 只有注册页且后台配置了站点密钥时才挂载人机校验组件
+const mountCaptcha = async () => {
+  const host = turnstileHost.value
+  if (!host || !turnstileSiteKey.value) return
+  if (!turnstileApi) {
+    try {
+      turnstileApi = await loadTurnstile()
+    } catch {
+      toast.error('人机验证加载失败, 请检查网络后刷新页面')
+      return
+    }
+  }
+  // 等待脚本期间可能已经切回登录页
+  if (!host.isConnected) return
+  turnstileToken.value = ''
+  turnstileWidget = turnstileApi.render(host, {
+    sitekey: turnstileSiteKey.value,
+    theme: getGlobalTheme(),
+    callback: (token: string) => { turnstileToken.value = token },
+    'expired-callback': () => { turnstileToken.value = '' },
+    'error-callback': () => { turnstileToken.value = '' },
+  })
+}
+
+const clearCaptcha = () => {
+  if (turnstileApi && turnstileWidget) {
+    try { turnstileApi.remove(turnstileWidget) } catch { /* 组件已卸载 */ }
+  }
+  turnstileWidget = ''
+  turnstileToken.value = ''
+}
+
+// Turnstile 令牌只能使用一次, 提交失败后需要重新验证
+const resetCaptcha = () => {
+  turnstileToken.value = ''
+  if (turnstileApi && turnstileWidget) {
+    try { turnstileApi.reset(turnstileWidget) } catch { /* 组件已卸载 */ }
+  }
+}
+
+watch([isRegister, turnstileSiteKey], async () => {
+  clearCaptcha()
+  if (!isRegister.value || !turnstileSiteKey.value) return
+  await nextTick()
+  void mountCaptcha()
+}, { immediate: true })
+
+onBeforeUnmount(clearCaptcha)
+
 const back = () => {
   if (window.history.length > 1) router.back()
   else router.push('/')
@@ -153,14 +212,16 @@ const back = () => {
 const submit = () => {
   if (!form.userName || !form.password) return toast.error('账号和密码不能为空')
   if (isRegister.value && form.password !== form.confirm) return toast.error('两次输入的密码不一致')
+  if (isRegister.value && turnstileSiteKey.value && !turnstileToken.value) return toast.error('请先完成人机验证')
 
   loading.value = true
   const req = isRegister.value
-      ? ApiPost('/user/register', { userName: form.userName, email: form.email, password: form.password })
+      ? ApiPost('/user/register', { userName: form.userName, email: form.email, password: form.password, turnstileToken: turnstileToken.value })
       : ApiPost('/user/login', { userName: form.userName, password: form.password })
   req.then((resp: any) => {
     if (resp?.code !== 0) {
       toast.error(resp?.msg || (isRegister.value ? '注册失败' : '登录失败'))
+      if (isRegister.value) resetCaptcha()
       return
     }
     // token 已由请求拦截器从响应头写入 localStorage
@@ -168,12 +229,15 @@ const submit = () => {
     setUser(resp.data)
     toast.success(isRegister.value ? '注册成功, 已自动登录' : '登录成功')
     router.replace(redirectTarget())
-  }).catch(() => undefined).finally(() => (loading.value = false))
+  }).catch(() => { if (isRegister.value) resetCaptcha() }).finally(() => (loading.value = false))
 }
 
 onMounted(() => {
   ApiGet('/config/basic').then((resp: any) => {
-    if (resp?.code === 0 && resp.data?.siteName) siteName.value = resp.data.siteName
+    if (resp?.code !== 0) return
+    if (resp.data?.siteName) siteName.value = resp.data.siteName
+    // 站点密钥可公开, 后台未配置时为空, 注册页就不加载人机校验
+    turnstileSiteKey.value = String(resp.data?.turnstileSiteKey || '')
   })
   ApiGet('/index').then((resp: any) => {
     if (resp?.code !== 0) return
@@ -444,6 +508,12 @@ onMounted(() => {
 
 .field__eye:hover {
   color: var(--fg);
+}
+
+.auth__captcha {
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
 }
 
 .auth__submit {

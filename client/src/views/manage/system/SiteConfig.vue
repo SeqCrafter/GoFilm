@@ -27,6 +27,12 @@
       <UiField label="播放器地址" hint="前台 iframe 播放器地址。含 {url} 占位时按模板替换片源, 只填域名时按 <域名>/parse 拼装; 留空使用内置的巨量播放器">
         <UiInput v-model="site.playerUrl" placeholder="例: https://example.com/parse?url={url}&autoplay=1" clearable/>
       </UiField>
+      <UiField label="人机校验站点密钥" hint="Cloudflare Turnstile 的 Site Key, 填写后前台注册页显示人机验证; 与下方私有密钥同时留空即关闭">
+        <UiInput v-model="site.turnstileSiteKey" placeholder="例: 0x4AAAAAAA..." clearable/>
+      </UiField>
+      <UiField label="人机校验私有密钥" hint="Cloudflare Turnstile 的 Secret Key, 只保存在服务端, 不会下发到前台">
+        <UiInput v-model="site.turnstileSecretKey" type="password" placeholder="例: 0x4AAAAAAA..." clearable/>
+      </UiField>
       <UiField label="首页公告" hint="首页 Hero 下方的滚动公告, 留空时显示默认欢迎语">
         <UiInput v-model="site.notice" type="textarea" :rows="2" placeholder="多段内容可用 · 分隔"/>
       </UiField>
@@ -57,7 +63,7 @@ import { Preview } from '@/utils/preview'
 import { refreshSiteConfig } from '@/utils/siteConfig'
 import { UiButton, UiField, UiInput, UiPageHead, UiSwitch, UiUpload } from '@/components/ui'
 
-const blank = () => ({ siteName: '', domain: '', logo: '', keyword: '', describe: '', notice: '', state: true, hint: '', playerUrl: '' })
+const blank = () => ({ siteName: '', domain: '', logo: '', keyword: '', describe: '', notice: '', state: true, hint: '', playerUrl: '', turnstileSiteKey: '', turnstileSecretKey: '' })
 const site = ref(blank())
 const saving = ref(false)
 const uploading = ref(false)

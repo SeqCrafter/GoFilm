@@ -5,8 +5,11 @@ import (
 	"regexp"
 	"server/model/system"
 	"server/plugin/common/util"
+	"server/plugin/db"
 	"strings"
 	"unicode/utf8"
+
+	"gorm.io/gorm"
 )
 
 type UserLogic struct {
@@ -43,6 +46,15 @@ var (
 	userNameReg = regexp.MustCompile(`^[\p{Han}A-Za-z0-9_]{3,20}$`)
 	emailReg    = regexp.MustCompile(`^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$`)
 )
+
+// VerifyCaptcha 校验注册人机验证, 后台未配置 Turnstile 密钥时跳过
+func (ul *UserLogic) VerifyCaptcha(token, remoteIP string) error {
+	c := system.GetSiteBasic()
+	if !c.CaptchaEnabled() {
+		return nil
+	}
+	return util.VerifyTurnstile(c.TurnstileSecretKey, token, remoteIP)
+}
 
 // Register 前台用户注册, 成功后直接登录并返回 token
 func (ul *UserLogic) Register(userName, email, password string) (string, system.UserInfoVo, error) {
@@ -82,7 +94,7 @@ func (ul *UserLogic) Register(userName, email, password string) (string, system.
 }
 
 func toUserInfoVo(u *system.User) system.UserInfoVo {
-	return system.UserInfoVo{Id: u.ID, UserName: u.UserName, Email: u.Email, Gender: u.Gender, NickName: u.NickName, Avatar: u.Avatar, Status: u.Status, Role: u.Role}
+	return system.UserInfoVo{Id: u.ID, UserName: u.UserName, Email: u.Email, Gender: u.Gender, NickName: u.NickName, Avatar: u.Avatar, Status: u.Status, Role: u.Role, CreatedAt: u.CreatedAt}
 }
 
 // UserLogout 用户退出登录 注销
@@ -111,6 +123,50 @@ func (ul *UserLogic) ChangePassword(account, password, newPassword string) error
 	// 更新用户信息
 	system.UpdateUserInfo(newUser)
 	return nil
+}
+
+// UpdateProfile 前台用户修改自己的昵称与邮箱, 邮箱与用户名共用登录入口, 需要保持全局唯一
+func (ul *UserLogic) UpdateProfile(id uint, nickName, email string) (system.UserInfoVo, error) {
+	var info system.UserInfoVo
+	nickName = strings.TrimSpace(nickName)
+	email = strings.TrimSpace(email)
+	if utf8.RuneCountInString(nickName) > 20 {
+		return info, errors.New("昵称不能超过 20 个字符")
+	}
+	if email != "" && !emailReg.MatchString(email) {
+		return info, errors.New("邮箱格式不正确")
+	}
+	err := db.Mdb.Transaction(func(tx *gorm.DB) error {
+		var u system.User
+		if err := tx.First(&u, id).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("用户不存在")
+			}
+			return err
+		}
+		// 邮箱不能与其它账号的用户名或邮箱冲突, 否则登录时会产生歧义
+		if email != "" {
+			var count int64
+			if err := tx.Model(&system.User{}).Where("id <> ? AND (user_name = ? OR email = ?)", id, email, email).
+				Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return errors.New("邮箱已被其它账号使用")
+			}
+		}
+		// 昵称留空时回落到用户名, 与注册时的默认值保持一致
+		if nickName == "" {
+			nickName = u.UserName
+		}
+		if err := tx.Model(&u).Updates(map[string]any{"nick_name": nickName, "email": email}).Error; err != nil {
+			return err
+		}
+		u.NickName, u.Email = nickName, email
+		info = toUserInfoVo(&u)
+		return nil
+	})
+	return info, err
 }
 
 // GetUserInfo 获取用户基本信息

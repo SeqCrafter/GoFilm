@@ -16,6 +16,7 @@ export interface AuthUser {
     email?: string
     avatar?: string
     role: 'admin' | 'member' | string
+    createdAt?: string
 }
 
 const readJSON = <T>(key: string): T | null => {

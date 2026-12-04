@@ -19,6 +19,15 @@ type BasicConfig struct {
 	Hint     string `json:"hint"`     // 网站关闭提示
 	// PlayerURL 前台 iframe 播放器地址, 支持 {url} 占位; 为空时使用内置的巨量解析入口
 	PlayerURL string `json:"playerUrl"`
+	// TurnstileSiteKey Cloudflare Turnstile 站点密钥, 公开下发前台渲染注册人机校验
+	TurnstileSiteKey string `json:"turnstileSiteKey"`
+	// TurnstileSecretKey Cloudflare Turnstile 私有密钥, 只用于服务端校验, 前台接口不返回
+	TurnstileSecretKey string `json:"turnstileSecretKey"`
+}
+
+// CaptchaEnabled 是否已接入注册人机校验, 两个密钥齐全时才生效
+func (c BasicConfig) CaptchaEnabled() bool {
+	return c.TurnstileSiteKey != "" && c.TurnstileSecretKey != ""
 }
 
 // Banner 首页横幅信息

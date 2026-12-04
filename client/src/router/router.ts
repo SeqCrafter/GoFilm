@@ -16,6 +16,9 @@ import Login from "../views/Login.vue";
 import AdminLogin from "../views/manage/AdminLogin.vue";
 import NotFound from "../views/NotFound.vue";
 import UserMedia from "../views/UserMedia.vue";
+import UserCenter from "../views/user/UserCenter.vue";
+import UserProfile from "../views/user/Profile.vue";
+import UserSecurity from "../views/user/Security.vue";
 
 // 管理后台: 按需加载, 前台访问时不下载后台代码
 const ManageHome = () => import("../views/manage/ManageHome.vue");
@@ -50,8 +53,18 @@ const routes: RouteRecordRaw[] = [
     { path: "/rank", component: Rank, meta: { title: "热度排行榜" } },
     { path: "/topic", component: Topic, meta: { title: "专题合集" } },
     { path: "/topic/:id", component: TopicDetail, meta: { title: "专题详情" } },
-    { path: "/me/history", component: UserMedia, meta: { title: "观看记录", requiresAuth: true } },
-    { path: "/me/favorites", component: UserMedia, meta: { title: "我的收藏", requiresAuth: true } },
+    // 个人中心: 左侧导航统一收纳资料、安全、收藏与观看记录
+    {
+        path: "/me",
+        component: UserCenter,
+        meta: { title: "个人中心", requiresAuth: true },
+        children: [
+            { path: "", component: UserProfile, meta: { title: "个人资料" } },
+            { path: "security", component: UserSecurity, meta: { title: "账号安全" } },
+            { path: "favorites", component: UserMedia, meta: { title: "我的收藏" } },
+            { path: "history", component: UserMedia, meta: { title: "观看记录" } },
+        ]
+    },
     // 兼容旧地址
     { path: "/filmDetail", redirect: (to: any) => ({ path: "/vod/detail", query: to.query }) },
     { path: "/filmClassify", redirect: (to: any) => ({ path: `/vod/type/${to.query.Pid ?? 1}`, query: to.query }) },

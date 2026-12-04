@@ -53,12 +53,18 @@ func MemberLogin(c *gin.Context) {
 // MemberRegister 前台用户注册
 func MemberRegister(c *gin.Context) {
 	var params struct {
-		UserName string `json:"userName"`
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		UserName       string `json:"userName"`
+		Email          string `json:"email"`
+		Password       string `json:"password"`
+		TurnstileToken string `json:"turnstileToken"`
 	}
 	if err := c.ShouldBindJSON(&params); err != nil {
 		system.Failed("注册信息异常", c)
+		return
+	}
+	// 后台接入 Cloudflare Turnstile 后, 注册必须先通过人机校验; 未配置时该方法直接放行
+	if err := logic.UL.VerifyCaptcha(params.TurnstileToken, c.ClientIP()); err != nil {
+		system.Failed(err.Error(), c)
 		return
 	}
 	token, info, err := logic.UL.Register(params.UserName, params.Email, params.Password)
@@ -123,6 +129,35 @@ func UserPasswordChange(c *gin.Context) {
 	}
 	// 密码修改成功后不主动使token失效, 以免影响体验
 	system.SuccessOnlyMsg("密码修改成功", c)
+}
+
+// UserProfileUpdate 前台用户修改自己的昵称与邮箱
+func UserProfileUpdate(c *gin.Context) {
+	// 获取已登录的用户信息
+	v, ok := c.Get(config.AuthUserClaims)
+	if !ok {
+		system.Failed("操作失败,登录信息异常!!!", c)
+		return
+	}
+	uc, ok := v.(*system.UserClaims)
+	if !ok {
+		system.Failed("操作失败, 身份信息格式化异常!!!", c)
+		return
+	}
+	var params struct {
+		NickName string `json:"nickName"`
+		Email    string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&params); err != nil {
+		system.Failed("参数校验失败!!!", c)
+		return
+	}
+	info, err := logic.UL.UpdateProfile(uc.UserID, params.NickName, params.Email)
+	if err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.Success(info, "资料已更新", c)
 }
 
 func UserInfo(c *gin.Context) {

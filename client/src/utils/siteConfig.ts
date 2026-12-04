@@ -10,6 +10,8 @@ export interface SiteConfig {
   logo?: string
   notice?: string
   playerUrl?: string
+  // 注册页人机校验的站点密钥, 为空表示未开启
+  turnstileSiteKey?: string
   state?: boolean
   [key: string]: any
 }

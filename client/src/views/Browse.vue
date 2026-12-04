@@ -324,28 +324,22 @@ watch(() => route.fullPath, () => {
   color: var(--fg);
 }
 
-.browse .chip {
+/* 排序栏 chip: 保持胶囊外观与触控高度 */
+.sortbar .chip {
   min-height: 44px;
   height: auto;
   padding: .5rem .75rem;
   font-size: 13px;
   line-height: 1.4;
   color: var(--fg-muted);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-lg);
   flex-shrink: 0;
-}
-
-.browse .chip.is-active {
-  color: var(--accent-strong);
-  background: var(--surface-2);
-  font-weight: 600;
 }
 
 .sortbar__tabs .chip {
   justify-content: center;
 }
 
-.sortbar__tabs .chip,
 .view-toggle button {
   border-radius: var(--r-lg);
 }
@@ -354,12 +348,36 @@ watch(() => route.fullPath, () => {
 .view-toggle button.is-active {
   color: var(--accent-strong);
   background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  font-weight: 600;
 }
 
+/* 左侧筛选: 选项等宽成列, 文字左对齐, 选中项用浅金底色 */
 .filters__chips .chip {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 .5rem;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 30px;
+  color: var(--fg-subtle);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--r-xs);
+}
+
+.filters__chips .chip:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.filters__chips .chip.is-active {
+  color: var(--accent-strong);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--glow) 20%, var(--surface));
 }
 
 .browse button:focus-visible {
@@ -367,11 +385,11 @@ watch(() => route.fullPath, () => {
   outline-offset: 2px;
 }
 
-/* 左右结构 */
+/* 左右结构: 左侧筛选加宽, 右侧海报网格随之收窄 */
 .browse__body {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  gap: 1.5rem;
+  grid-template-columns: 288px minmax(0, 1fr);
+  gap: 2.25rem;
   align-items: start;
 }
 
@@ -380,7 +398,7 @@ watch(() => route.fullPath, () => {
   top: calc(var(--header-h) + .5rem);
   max-height: calc(100vh - var(--header-h) - 1.5rem);
   overflow-y: auto;
-  padding-right: .5rem;
+  padding-right: .25rem;
   scrollbar-width: thin;
 }
 
@@ -388,27 +406,39 @@ watch(() => route.fullPath, () => {
   display: none;
 }
 
+/* 标签独占一列, 各分组的标签列宽度一致, 选项按列对齐 */
+.filters__group {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: .3rem .75rem;
+}
+
 .filters__group + .filters__group {
-  margin-top: 1.25rem;
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
 }
 
 .filters__label {
-  margin-bottom: .5rem;
-  font-size: 13px;
+  padding-top: .35rem;
+  font-size: 12.5px;
   font-weight: 600;
+  letter-spacing: .06em;
   color: var(--fg-muted);
+  white-space: nowrap;
 }
 
 .filters__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .15rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: .1rem .15rem;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1.5rem 1rem;
+  gap: 1.4rem .9rem;
 }
 
 /* 列表模式 */
@@ -494,6 +524,29 @@ watch(() => route.fullPath, () => {
     position: static;
     max-height: none;
     padding-right: 0;
+  }
+
+  /* 收起状态下筛选平铺, 标签列与选项列一并放宽 */
+  .filters__group {
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: .5rem .75rem;
+  }
+
+  .filters__group + .filters__group {
+    margin-top: .9rem;
+    padding-top: .9rem;
+  }
+
+  .filters__chips {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: .25rem;
+  }
+
+  .filters__chips .chip {
+    height: 36px;
+    padding-inline: .6rem;
+    font-size: 13.5px;
+    line-height: 36px;
   }
 
   .filters__toggle {

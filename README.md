@@ -35,6 +35,8 @@ film.example.com {
 
 首次启动后访问 `/admin/login`，用默认账号 `admin` 和密码 `admin` 登录并修改密码。在「影视采集」配置分类映射、启用采集源并执行采集，即可填充片库。
 
+如需给前台注册加人机校验，在 [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) 添加站点后，把站点密钥与私有密钥填到后台「站点配置」；两项同时留空即关闭，未配置时注册接口不做校验。
+
 更新时重复第 3 步。已有部署沿用 Compose 项目名和数据库密码，以继续使用原有的数据卷。从旧版迁移时，必须先使用本次修改后重新构建、发布的应用镜像（旧镜像不支持这个布局），配置好宿主机 Caddy，再执行 `docker compose up -d --wait --remove-orphans` 清理旧的 Compose Caddy 容器；不要使用 `docker compose down -v`，否则会删除数据库和上传数据。宿主机 Caddy 启动前需确保旧 Caddy 容器已释放 80、443 端口。
 
 镜像由 [GitHub Actions](./.github/workflows/publish-image.yml) 发布，支持 Linux AMD64 和 ARM64。推送到 `main` 会更新 `latest`，推送 `v*` 标签会发布对应版本。可通过 `GOFILM_IMAGE` 指定版本或其他仓库的镜像。私有镜像需先在服务器用具备 `read:packages` 权限的凭据登录 `ghcr.io`。

@@ -45,6 +45,7 @@ func SetupRouter() *gin.Engine {
 	api.POST(`/user/login`, controller.MemberLogin)
 	api.POST(`/user/register`, controller.MemberRegister)
 	api.GET(`/user/info`, middleware.AuthToken(), controller.UserInfo)
+	api.POST(`/user/profile`, middleware.AuthToken(), controller.UserProfileUpdate)
 	api.GET(`/logout`, middleware.AuthToken(), controller.Logout)
 	api.POST(`/changePassword`, middleware.AuthToken(), controller.UserPasswordChange)
 	// 前台用户评论、收藏与观看历史
@@ -68,7 +69,7 @@ func SetupRouter() *gin.Engine {
 		// 系统相关
 		sysConfig := manageRoute.Group(`/config`)
 		{
-			sysConfig.GET(`/basic`, controller.SiteBasicConfig)
+			sysConfig.GET(`/basic`, controller.ManageSiteBasicConfig)
 			sysConfig.POST(`/basic/update`, controller.UpdateSiteBasic)
 			sysConfig.GET(`/basic/reset`, controller.ResetSiteBasic)
 		}
