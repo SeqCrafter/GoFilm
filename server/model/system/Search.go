@@ -486,6 +486,7 @@ func DelFilmSearch(id int64) error {
 		log.Println(err)
 		return err
 	}
+	ClearPublicCache()
 	return nil
 }
 

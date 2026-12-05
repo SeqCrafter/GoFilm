@@ -3,6 +3,7 @@ package system
 import (
 	"log"
 	"server/config"
+	"server/plugin/cache"
 	"server/plugin/db"
 	"time"
 )
@@ -39,11 +40,26 @@ func KVSet(key, value string, ttl time.Duration) error {
 	if ttl > 0 {
 		item.ExpiresAt = time.Now().Add(ttl).Unix()
 	}
-	return db.Mdb.Save(&item).Error
+	err := db.Mdb.Save(&item).Error
+	if err == nil && (key == config.CategoryTreeKey || key == config.BannersKey) {
+		ClearPublicCache()
+	}
+	return err
 }
 
 // KVGet 读取配置项, 不存在或已过期时返回空字符串
 func KVGet(key string) string {
+	// 只缓存公开且很小的配置；站点配置含私钥，采集源可能含凭据，不放入 Redis。
+	if key == config.CategoryTreeKey || key == config.BannersKey {
+		value, _ := cache.Remember("config:"+key, 30*time.Minute, func() (string, error) {
+			return kvGet(key), nil
+		})
+		return value
+	}
+	return kvGet(key)
+}
+
+func kvGet(key string) string {
 	// 使用 Limit(1).Find 而不是 First: 配置项不存在属于正常情况, First 会让 gorm 打印 "record not found" 日志
 	var items []SysConfig
 	if err := db.Mdb.Where("key = ?", key).Limit(1).Find(&items).Error; err != nil || len(items) == 0 {
@@ -66,5 +82,17 @@ func KVExists(key string) bool {
 func KVDel(key string) {
 	if err := db.Mdb.Where("key = ?", key).Delete(&SysConfig{}).Error; err != nil {
 		log.Println("Delete SysConfig Failed: ", err)
+		return
+	}
+	if key == config.CategoryTreeKey || key == config.BannersKey || key == config.IndexCacheKey {
+		cache.Invalidate()
+	}
+}
+
+// ClearPublicCache 兼容删除旧首页数据库缓存，并使 Redis 热点公共数据同步失效。
+func ClearPublicCache() {
+	cache.Invalidate()
+	if err := db.Mdb.Where("key = ?", config.IndexCacheKey).Delete(&SysConfig{}).Error; err != nil {
+		log.Println("Delete IndexCache Failed: ", err)
 	}
 }

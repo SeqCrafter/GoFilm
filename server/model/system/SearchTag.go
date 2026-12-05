@@ -5,6 +5,7 @@ import (
 	"log"
 	"regexp"
 	"server/config"
+	"server/plugin/cache"
 	"server/plugin/db"
 	"strings"
 	"time"
@@ -140,8 +141,11 @@ func GetTagsByTitle(pid int64, t string) []string {
 		}
 	case "Plot", "Area", "Language":
 		limit := map[string]int{"Plot": 11, "Area": 12, "Language": 7}[t]
-		var sl []SearchTag
-		db.Mdb.Where("pid = ? AND kind = ?", pid, t).Order("score DESC, id ASC").Limit(limit).Find(&sl)
+		sl, _ := cache.Remember(fmt.Sprintf("tags:%d:%s", pid, t), 10*time.Minute, func() ([]SearchTag, error) {
+			var list []SearchTag
+			err := db.Mdb.Where("pid = ? AND kind = ?", pid, t).Order("score DESC, id ASC").Limit(limit).Find(&list).Error
+			return list, err
+		})
 		for _, s := range sl {
 			tags = append(tags, fmt.Sprintf("%s:%s", s.Name, s.Value))
 		}

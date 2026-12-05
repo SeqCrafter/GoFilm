@@ -6,7 +6,7 @@
 - 实现思路:
   - 使用 gocolly 请求公开的影视资源站, 将数据整理成统一格式后直接写入数据库(主站按 `mid` upsert, 附属站按 `(sid, mid)` upsert)
   - 使用 gorm 访问数据库: 本地默认 `sqlite`(纯 Go 驱动, `CGO_ENABLED=0` 可编译, 文件即用), 部署使用 `postgres`, 同一套模型启动时自动建表
-  - 站点配置、分类树、轮播、采集站、定时任务、首页缓存等原先放在 Redis 的数据, 统一保存在 `sys_config` 表; 不再依赖 Redis
+  - 站点配置、采集源、定时任务等持久配置保存在 `sys_config` 表; 可选 Redis 仅用于可重建的公共热点缓存，不保存凭据，不作为启动依赖
   - 使用 gin 提供 web 服务, 部署时同时托管前端构建产物并做 history 路由回退
 - 主要依赖(版本以 `go.mod` 为准)
 
@@ -56,6 +56,7 @@ server
 │  ├─ SystemInit             DatabaseInIt.go / SpiderInit.go / WebSiteInit.go
 │  ├─ common                 conver / param / util
 │  ├─ db                     db.go
+│  ├─ cache                  可选 Redis 公共热点缓存，支持 TTL、失效及故障回退
 │  ├─ middleware             Cors.go / HandleJwt.go / HandleXml.go
 │  └─ spider                 Spider.go / SpiderCore.go / SpiderCron.go
 ├─ router
@@ -90,6 +91,9 @@ go run ./main.go
 | STATIC_DIR| 前端构建产物目录(托管时)      | ./static/web      |
 | UPLOAD_DIR| 上传与图片同步目录            | ./static/upload/gallery |
 | DB_LOG    | 为 1 时打印执行的 SQL          | 0                 |
+| REDIS_URL | 可选 Redis 连接地址；不设置时禁用缓存 | 空（仅使用数据库） |
+| REDIS_PASSWORD | 可选 Redis 密码覆盖连接地址中的密码 | 空 |
+| REDIS_KEY_PREFIX | Redis 键名前缀 | `gofilm:public:v1` |
 
 管理后台默认账号 `admin` / `admin`, 后台登录页 http://127.0.0.1:3600/admin/login,
 管理后台 http://127.0.0.1:3600/admin (旧地址 `/manage/*` 自动跳转). 登录后可在后台顶栏「修改密码」中修改.

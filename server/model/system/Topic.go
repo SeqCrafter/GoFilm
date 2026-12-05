@@ -101,10 +101,18 @@ func GetTopicById(id uint) *TopicVo {
 
 // SaveTopic 新增或更新专题
 func SaveTopic(t Topic) error {
-	return db.Mdb.Save(&t).Error
+	err := db.Mdb.Save(&t).Error
+	if err == nil {
+		ClearPublicCache()
+	}
+	return err
 }
 
 // DelTopic 删除专题
 func DelTopic(id uint) error {
-	return db.Mdb.Delete(&Topic{}, id).Error
+	err := db.Mdb.Delete(&Topic{}, id).Error
+	if err == nil {
+		ClearPublicCache()
+	}
+	return err
 }

@@ -6,6 +6,7 @@ import (
 	"server/config"
 	"server/model/system"
 	"server/plugin/SystemInit"
+	"server/plugin/cache"
 	"server/plugin/db"
 	"server/router"
 )
@@ -24,6 +25,8 @@ func main() {
 func start() {
 	// 启动前先执行数据库内容的初始化工作
 	DefaultDataInit()
+	cache.InitFromEnv()
+	defer cache.Default.Close()
 	// 开启路由监听
 	r := router.SetupRouter()
 	log.Printf("GoFilm(%s) listening on :%s", db.Driver, config.ListenerPort)

@@ -27,11 +27,13 @@
                     :title="row.id === authState.user?.id ? '不能禁用当前登录账号' : ''" @click="changeStatus(row)">
             {{ row.status === 0 ? '禁用' : '启用' }}
           </UiButton>
+          <UiButton size="sm" variant="danger" :disabled="busy !== null || row.id === authState.user?.id"
+                    :title="row.id === authState.user?.id ? '不能删除当前登录账号' : '删除用户'" @click="removeUser(row)">删除</UiButton>
         </span>
       </template>
     </UiTable>
     <div class="admin-toolbar">
-      <span class="subtle">不能禁用自身或最后一个可用管理员</span>
+      <span class="subtle">不能禁用或删除自身及最后一个可用管理员</span>
       <UiPagination v-model:current="page.current" v-model:page-size="page.pageSize" :total="page.total"
                     :page-sizes="[10, 20, 50]" jumper @change="load"/>
     </div>
@@ -58,7 +60,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { listManagedUsers, changeManagedUserStatus, updateManagedUser } from '@/api/communityManage'
+import { listManagedUsers, changeManagedUserStatus, deleteManagedUser, updateManagedUser } from '@/api/communityManage'
 import type { ManagedUser } from '@/api/communityManage'
 import { authState } from '@/utils/token'
 import { toast } from '@/utils/toast'
@@ -123,6 +125,20 @@ const load = async () => {
 }
 const search = () => { applied = { ...filters }; page.current = 1; void load() }
 const reset = () => { Object.assign(filters, { keyword: '', role: '', status: '' }); search() }
+const removeUser = async (user: ManagedUser) => {
+  if (busy.value !== null || user.id === authState.user?.id) return
+  if (!(await confirm({ title: '删除用户', message: `确认永久删除用户「${user.userName}」？其评论、收藏、观看历史和登录凭证也会删除。`, danger: true, confirmText: '删除' }))) return
+  busy.value = user.id
+  try {
+    const resp = await deleteManagedUser(user.id)
+    if (toast.result(resp, '用户已删除')) await load()
+  } catch {
+    // 请求层已统一显示网络和鉴权错误。
+  } finally {
+    busy.value = null
+  }
+}
+
 const changeStatus = async (user: ManagedUser) => {
   if (busy.value !== null) return
   const disabling = user.status === 0

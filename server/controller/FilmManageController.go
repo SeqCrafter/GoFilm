@@ -18,6 +18,20 @@ func filmManageError(c *gin.Context, err error) {
 	system.CustomResult(status, system.FAILED, nil, err.Error(), c)
 }
 
+func ManagedFilmBatch(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
+	var req logic.FilmBatchRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		filmManageError(c, err)
+		return
+	}
+	if err := logic.BatchManagedFilms(req); err != nil {
+		filmManageError(c, err)
+		return
+	}
+	system.SuccessOnlyMsg("批量操作完成", c)
+}
+
 func ManagedFilmDetail(c *gin.Context) {
 	mid, err := strconv.ParseInt(c.Query("id"), 10, 64)
 	if err != nil || mid <= 0 {

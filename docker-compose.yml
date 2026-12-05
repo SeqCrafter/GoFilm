@@ -14,6 +14,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       UPLOAD_DIR: /app/static/upload/gallery
       STATIC_DIR: /app/static/web
+      REDIS_URL: redis://redis:6379/0
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
     volumes:
       - upload:/app/static/upload
     depends_on:
@@ -25,6 +27,31 @@ services:
       timeout: 5s
       retries: 6
       start_period: 30s
+
+  # 仅缓存可重建数据，不映射宿主机端口、不挂载持久化卷。
+  # 不作为 app 的启动依赖：Redis 故障时应用仍可通过数据库提供服务。
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDIS_MAXMEMORY: ${REDIS_MAXMEMORY:-64mb}
+    command:
+      - sh
+      - -c
+      - 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy allkeys-lru --save "" --appendonly no'
+    # maxmemory 不包含所有进程开销；额外预留连接、分配器和运行时空间。
+    mem_limit: ${REDIS_MEMORY_LIMIT:-128m}
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
 
   postgres:
     image: postgres:16-alpine

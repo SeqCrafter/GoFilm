@@ -38,9 +38,12 @@
       <UiField label="排序值">
         <UiNumber v-model="form.sort" :min="0" :max="9999"/>
       </UiField>
-      <UiField label="添加影片" hint="搜索片名并选中, 影片 ID 会追加到下方列表">
-        <UiSelect v-model="pickId" :options="filmOptions" label-key="name" value-key="id" remote :loading="searching"
-                  placeholder="输入片名搜索" @search="searchFilm" @change="appendFilm"/>
+      <UiField label="添加影片" hint="搜索片名，可多选；点击添加后按选择顺序追加，并自动去重">
+        <div class="tp-picker">
+          <UiSelect :key="pickerKey" v-model="pickIds" :options="filmOptions" label-key="name" value-key="id" remote multiple clearable :loading="searching"
+                    placeholder="输入片名搜索" @search="searchFilm"/>
+          <UiButton :disabled="!pickIds.length" @click="appendFilms">添加所选（{{ pickIds.length }}）</UiButton>
+        </div>
       </UiField>
       <UiField label="影片 ID" :hint="`共 ${midCount} 部, 多个 ID 用逗号分隔, 顺序即前台展示顺序`">
         <UiInput v-model="form.mids" type="textarea" :rows="3" placeholder="例: 12345,23456"/>
@@ -102,7 +105,10 @@ const openEdit = (row?: any) => {
     mids: Array.isArray(row?.mids) ? row.mids.join(',') : '',
     remark: row?.remark ?? '',
   })
-  pickId.value = ''
+  searchSeq++
+  searching.value = false
+  pickIds.value = []
+  pickerKey.value++
   filmOptions.value = []
   dialog.value = true
 }
@@ -138,17 +144,18 @@ const onUpload = async (file: File) => {
 }
 
 // ---------------------------- 搜索添加影片 ----------------------------
-const pickId = ref<any>('')
+const pickIds = ref<string[]>([])
+const pickerKey = ref(0)
 const filmOptions = ref<any[]>([])
 const searching = ref(false)
 let searchSeq = 0
 
 const searchFilm = (keyword: string) => {
+  const seq = ++searchSeq
   if (!keyword) {
-    filmOptions.value = []
+    searching.value = false
     return
   }
-  const seq = ++searchSeq
   searching.value = true
   ApiGet('/searchFilm', { keyword, current: 1 }).then((resp: any) => {
     if (seq !== searchSeq) return
@@ -158,23 +165,26 @@ const searchFilm = (keyword: string) => {
   })
 }
 
-const appendFilm = (id: any) => {
-  if (!id) return
-  const mids = parseMids(form.mids)
-  const film = filmOptions.value.find((f) => f.id === id)
-  if (mids.includes(String(id))) {
-    toast.warning(`「${film?.name ?? id}」已在专题中`)
-  } else {
-    form.mids = [...mids, String(id)].join(',')
-    toast.success(`已添加「${film?.name ?? id}」`)
-  }
-  pickId.value = ''
+const appendFilms = () => {
+  const mids = [...new Set(parseMids(form.mids))]
+  const added = pickIds.value.filter((id) => !mids.includes(id))
+  form.mids = [...mids, ...added].join(',')
+  if (added.length) toast.success(`已添加 ${added.length} 部影片`)
+  else toast.warning('所选影片已在专题中')
+  pickIds.value = []
 }
 
 onMounted(load)
 </script>
 
 <style scoped>
+.tp-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .5rem;
+}
+
 .tp-cover {
   width: 72px;
   height: 44px;

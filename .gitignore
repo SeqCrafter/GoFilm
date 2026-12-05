@@ -46,3 +46,5 @@ ProvideLogic.go
 
 # 镜像构建使用 npm ci
 !/client/package-lock.json
+
+AGENTS.md

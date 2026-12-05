@@ -48,6 +48,7 @@ func TestManagedFilmHTTPContract(t *testing.T) {
 	router := gin.New()
 	router.GET("/detail", ManagedFilmDetail)
 	router.POST("/update", ManagedFilmUpdate)
+	router.POST("/batch", ManagedFilmBatch)
 	request := func(method, path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -85,6 +86,25 @@ func TestManagedFilmHTTPContract(t *testing.T) {
 	}
 	if system.KVExists(config.IndexCacheKey) {
 		t.Fatal("cache not invalidated")
+	}
+	if err = system.KVSet(config.IndexCacheKey, "cached", 0); err != nil {
+		t.Fatal(err)
+	}
+	batch := request(http.MethodPost, "/batch", `{"mids":["9007199254740993",9007199254740993],"action":"add_hits"}`)
+	if batch.Code != http.StatusOK || !strings.Contains(batch.Body.String(), `"code":0`) {
+		t.Fatal(batch.Code, batch.Body.String())
+	}
+	var changed system.MovieDetail
+	if err = connection.Where("mid = ?", movies[0].Mid).First(&changed).Error; err != nil || changed.Hits != 1 {
+		t.Fatal("重复 ID 被多次累加或精度丢失", changed.Hits, err)
+	}
+	if system.KVExists(config.IndexCacheKey) {
+		t.Fatal("batch cache not invalidated")
+	}
+	for _, invalid := range []string{`{"mids":[],"action":"delete"}`, `{"mids":["9007199254740993"],"action":"invalid"}`, `{"mids":[1.5],"action":"delete"}`} {
+		if got := request(http.MethodPost, "/batch", invalid); got.Code != http.StatusBadRequest {
+			t.Fatal(got.Code, got.Body.String())
+		}
 	}
 	stale := request(http.MethodPost, "/update", string(body))
 	if stale.Code != 409 || !strings.Contains(stale.Body.String(), `"code":-1`) {

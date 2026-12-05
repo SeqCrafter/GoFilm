@@ -244,6 +244,52 @@ func validateFilm(m *MovieDetail, old MovieDetail, tree CategoryTree, sources []
 	return nil
 }
 
+// BatchManagedFilms 只处理明确选中的影片，整批操作失败时回滚。
+// 删除沿用检索表软删除；热度同步详情和检索行，并递增编辑版本。
+func BatchManagedFilms(database *gorm.DB, mids []int64, action string) error {
+	return WithFilmWrite(database, func(tx *gorm.DB) error {
+		var films []MovieDetail
+		if err := tx.Where("mid IN ?", mids).Find(&films).Error; err != nil {
+			return err
+		}
+		if len(films) != len(mids) {
+			return errors.New("部分影片不存在，请刷新后重试")
+		}
+		var count int64
+		if err := tx.Model(&SearchInfo{}).Where("mid IN ?", mids).Distinct("mid").Count(&count).Error; err != nil {
+			return err
+		}
+		if count != int64(len(mids)) {
+			return errors.New("部分影片已删除，请刷新后重试")
+		}
+		switch action {
+		case "delete":
+			return tx.Where("mid IN ?", mids).Delete(&SearchInfo{}).Error
+		case "reset_hits", "add_hits":
+			for _, film := range films {
+				var hits int64
+				if action == "add_hits" {
+					if film.Hits == int64(^uint64(0)>>1) {
+						return errors.New("影片热度已达上限")
+					}
+					hits = film.Hits + 1
+				}
+				if err := tx.Model(&MovieDetail{}).Where("mid = ?", film.Mid).
+					Updates(map[string]any{"hits": hits, "revision": gorm.Expr("revision + 1")}).Error; err != nil {
+					return err
+				}
+				// 包括屏蔽的检索行，避免分类恢复后回显旧热度，不解除软删除。
+				if err := tx.Unscoped().Model(&SearchInfo{}).Where("mid = ?", film.Mid).Update("hits", hits).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		default:
+			return errors.New("批量操作参数异常")
+		}
+	})
+}
+
 func filmHTTPURL(s string) bool {
 	u, err := url.Parse(s)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil

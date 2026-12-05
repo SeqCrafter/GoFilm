@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"server/config"
 	"server/model/system"
+	"server/plugin/cache"
 	"server/plugin/common/util"
 	"server/plugin/spider"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,10 +25,21 @@ var IL = &IndexLogic{}
 
 // IndexPage 首页数据处理
 func (i *IndexLogic) IndexPage() map[string]interface{} {
+	info, _ := cache.Remember("home", 5*time.Minute, func() (map[string]interface{}, error) {
+		return i.loadIndexPage(), nil
+	})
+	return info
+}
+
+func (i *IndexLogic) loadIndexPage() map[string]interface{} {
 	// 首页请求时长较高, 采用缓存, 在定时任务更新影片时清除对应缓存
-	Info := system.GetCacheData(config.IndexCacheKey)
-	if Info != nil {
-		return Info
+	// Redis 模式不再读写数据库中的响应缓存；故障时直接从业务表重建。
+	var Info map[string]interface{}
+	if !cache.Enabled() {
+		Info = system.GetCacheData(config.IndexCacheKey)
+		if Info != nil {
+			return Info
+		}
 	}
 	Info = make(map[string]interface{})
 	// 1. 首页分类数据处理 导航分类数据处理, 只提供 电影 电视剧 综艺 动漫 四大顶级分类和其子分类
@@ -67,7 +80,9 @@ func (i *IndexLogic) IndexPage() map[string]interface{} {
 	Info["rank"] = system.GetRankTop("week", config.DefaultRankSize)
 	Info["topics"] = system.GetTopics()
 	// 不存在首页数据缓存时将查询数据缓存到数据库中
-	system.DataCache(config.IndexCacheKey, Info)
+	if !cache.Enabled() {
+		system.DataCache(config.IndexCacheKey, Info)
+	}
 	return Info
 }
 
@@ -93,7 +108,7 @@ func (i *IndexLogic) NewArrivals(size int) []system.MovieBasicInfo {
 }
 
 // RankList 榜单分页数据
-func (i *IndexLogic) RankList(period string, page *system.Page) map[string]interface{} {
+func (i *IndexLogic) loadRankList(period string, page *system.Page) map[string]interface{} {
 	sl := system.GetRankList(period, page)
 	ids := make([]int64, 0, len(sl))
 	for _, s := range sl {
@@ -301,7 +316,7 @@ func playbackGroups(id, name string, from system.FromList, groups system.MoviePl
 }
 
 // GetFilmsByTags 通过searchTag 返回满足条件的分页影片信息
-func (i *IndexLogic) GetFilmsByTags(st system.SearchTagsVO, page *system.Page) []system.MovieBasicInfo {
+func (i *IndexLogic) loadFilmsByTags(st system.SearchTagsVO, page *system.Page) []system.MovieBasicInfo {
 	// 获取满足条件的影片id 列表
 	ids := system.GetSearchInfosByTags(st, page)
 	// 通过key 获取对应影片的基本信息
@@ -309,7 +324,7 @@ func (i *IndexLogic) GetFilmsByTags(st system.SearchTagsVO, page *system.Page) [
 }
 
 // GetFilmClassify 通过Pid返回当前所属分类下的首页展示数据
-func (i *IndexLogic) GetFilmClassify(pid int64, page *system.Page) map[string]interface{} {
+func (i *IndexLogic) loadFilmClassify(pid int64, page *system.Page) map[string]interface{} {
 	res := make(map[string]interface{})
 	// 最新上映 (上映时间)
 	res["news"] = system.GetMovieListBySort(0, pid, page)

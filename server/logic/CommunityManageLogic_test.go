@@ -63,6 +63,8 @@ func TestManageEndpointsRequireActiveAdmin(t *testing.T) {
 	endpoints := []struct{ method, path, body string }{
 		{http.MethodGet, "/api/manage/user/list", ""},
 		{http.MethodPost, "/api/manage/user/status", `{"id":12,"status":1}`},
+		{http.MethodPost, "/api/manage/user/delete", `{"id":12}`},
+		{http.MethodPost, "/api/manage/film/batch", `{"mids":["1001"],"action":"delete"}`},
 		{http.MethodGet, "/api/manage/comments/list", ""},
 		{http.MethodPost, "/api/manage/comments/delete", `{"id":1}`},
 	}

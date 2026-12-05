@@ -67,6 +67,26 @@ func ManageUserUpdate(c *gin.Context) {
 	system.SuccessOnlyMsg("用户信息已更新", c)
 }
 
+func ManageUserDelete(c *gin.Context) {
+	actorID, ok := activityUserID(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, logic.ActivityMaxBodyBytes)
+	var req struct {
+		ID uint `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		system.Failed("用户参数异常", c)
+		return
+	}
+	if err := logic.DeleteManagedUser(actorID, req.ID); err != nil {
+		system.Failed(err.Error(), c)
+		return
+	}
+	system.SuccessOnlyMsg("用户已删除", c)
+}
+
 func ManageComments(c *gin.Context) {
 	page, ok := activityPage(c)
 	if !ok {

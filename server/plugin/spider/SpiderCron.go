@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"server/config"
 	"server/model/system"
 
 	"github.com/robfig/cron/v3"
@@ -79,5 +78,5 @@ func ValidSpec(spec string) error {
 
 // ClearCache 清理API接口数据缓存
 func ClearCache() {
-	system.RemoveCache(config.IndexCacheKey)
+	system.ClearPublicCache()
 }

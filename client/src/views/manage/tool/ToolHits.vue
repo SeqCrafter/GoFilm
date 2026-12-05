@@ -10,7 +10,7 @@
       </UiField>
       <div class="hits__row">
         <UiField label="热度数值">
-          <UiNumber v-model="form.value" :min="0" :max="1000000000" :step="1000"/>
+          <UiNumber v-model="form.value" :min="0" :max="1000000000" :step="1"/>
         </UiField>
         <UiField label="操作方式">
           <UiRadioGroup v-model="form.mode" :options="modeOptions"/>

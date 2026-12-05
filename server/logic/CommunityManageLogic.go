@@ -144,6 +144,54 @@ func ChangeManagedUserStatus(actorID, userID uint, status int) error {
 	})
 }
 
+// DeleteManagedUser 删除账号并在同一事务中撤销凭证、清理用户关联数据。
+func DeleteManagedUser(actorID, userID uint) error {
+	if userID == 0 {
+		return errors.New("用户参数异常")
+	}
+	if actorID == userID {
+		return errors.New("不能删除当前登录的管理员")
+	}
+	return db.Mdb.Transaction(func(tx *gorm.DB) error {
+		// 与禁用、角色修改使用相同的锁顺序，保护最后一个可用管理员。
+		if tx.Dialector.Name() == "sqlite" {
+			if err := tx.Model(&system.User{}).Where("id = ?", actorID).UpdateColumn("status", gorm.Expr("status")).Error; err != nil {
+				return err
+			}
+		}
+		var admins []system.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("role = ?", system.RoleAdmin).Order("id").Find(&admins).Error; err != nil {
+			return err
+		}
+		actorValid, activeAdmins := false, 0
+		for _, admin := range admins {
+			if admin.Status == system.UserEnabled {
+				activeAdmins++
+				actorValid = actorValid || admin.ID == actorID
+			}
+		}
+		if !actorValid {
+			return errors.New("无后台管理权限")
+		}
+		var user system.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, userID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("用户不存在或已删除")
+			}
+			return err
+		}
+		if user.Role == system.RoleAdmin && user.Status == system.UserEnabled && activeAdmins <= 1 {
+			return errors.New("不能删除最后一个可用管理员")
+		}
+		for _, model := range []any{&system.UserToken{}, &system.Comment{}, &system.Favorite{}, &system.WatchHistory{}} {
+			if err := tx.Where("user_id = ?", userID).Delete(model).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Delete(&user).Error
+	})
+}
+
 // ManagedUserUpdate 后台修改用户资料的参数
 type ManagedUserUpdate struct {
 	ID       uint   `json:"id"`

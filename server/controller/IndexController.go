@@ -198,12 +198,12 @@ func RankTop(c *gin.Context) {
 		period = "week"
 	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	list := system.GetRankTop(period, limit)
-	ids := make([]int64, 0, len(list))
-	for _, s := range list {
-		ids = append(ids, s.Mid)
+	if limit <= 0 || limit > 100 {
+		limit = 10
 	}
-	system.Success(gin.H{"rank": list, "list": system.GetBasicInfoByIds(ids), "period": period},
+	page := system.Page{Current: 1, PageSize: limit}
+	data := logic.IL.RankList(period, &page)
+	system.Success(gin.H{"rank": data["rank"], "list": data["list"], "period": period},
 		"榜单数据获取成功", c)
 }
 

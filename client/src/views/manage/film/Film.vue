@@ -28,8 +28,22 @@
         {{ advancedOpen ? '收起筛选' : '更多筛选' }}<span v-if="advancedCount">（{{ advancedCount }}）</span>
       </button>
     </div>
+    <div class="film-batch">
+      <UiButton size="sm" :disabled="loading || batchLoading || !list.length" @click="togglePageSelection">{{ pageSelectionLabel }}</UiButton>
+      <template v-if="selectedMids.length">
+        <span class="subtle">已选 {{ selectedMids.length }} 部</span>
+        <UiButton size="sm" variant="danger" :loading="batchLoading" :disabled="loading" @click="runBatch('delete')">批量删除</UiButton>
+        <UiButton size="sm" :loading="batchLoading" :disabled="loading" @click="runBatch('reset_hits')">批量热度归 0</UiButton>
+        <UiButton size="sm" variant="primary" :loading="batchLoading" :disabled="loading" @click="runBatch('add_hits')">批量热度 +1</UiButton>
+        <UiButton size="sm" :disabled="batchLoading" @click="selectedMids = []">取消选择</UiButton>
+      </template>
+    </div>
     <UiTable :columns="columns" :data="list" row-key="ID" :loading="loading" :max-height="advancedOpen ? 'calc(100vh - 390px)' : 'calc(100vh - 300px)'"
              empty-text="没有符合条件的影片">
+      <template #cell-select="{ row }">
+        <input type="checkbox" :checked="selectedMids.includes(String(row.mid))"
+               :disabled="loading || batchLoading" :aria-label="`选择影片 ${row.name}`" @change="toggleRowSelection(row.mid)"/>
+      </template>
       <template #cell-index="{ index }">
         <span class="admin-mono subtle">{{ serialNum(index) }}</span>
       </template>
@@ -78,7 +92,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiGet } from '@/utils/request'
+import { ApiGet, ApiPost } from '@/utils/request'
 import { fmt } from '@/utils/format'
 import { toast } from '@/utils/toast'
 import { confirm } from '@/utils/confirm'
@@ -86,6 +100,7 @@ import { UiButton, UiDateRange, UiInput, UiPageHead, UiPagination, UiSelect, UiT
 import type { UiColumn } from '@/components/ui'
 
 const columns: UiColumn[] = [
+  { key: 'select', label: '选择', width: '60px', align: 'center' },
   { key: 'index', label: '序号' },
   { key: 'mid', label: '影片 ID', align: 'center' },
   { key: 'name', label: '影片名称', minWidth: '180px' },
@@ -142,7 +157,38 @@ const changeClass = (value: any) => {
 
 const serialNum = (index: number) => (page.current - 1) * page.pageSize + index + 1
 
+const selectedMids = ref<string[]>([])
+const batchLoading = ref(false)
+const pageSelectionLabel = computed(() => list.value.length && selectedMids.value.length === list.value.length ? '取消本页全选' : '全选本页')
+const toggleRowSelection = (mid: string) => {
+  const id = String(mid)
+  selectedMids.value = selectedMids.value.includes(id) ? selectedMids.value.filter((value) => value !== id) : [...selectedMids.value, id]
+}
+const togglePageSelection = () => {
+  selectedMids.value = selectedMids.value.length === list.value.length ? [] : list.value.map((row) => String(row.mid))
+}
+const runBatch = async (action: 'delete' | 'reset_hits' | 'add_hits') => {
+  if (batchLoading.value || loading.value || !selectedMids.value.length) return
+  const mids = [...selectedMids.value]
+  const label = { delete: '删除', reset_hits: '热度归 0', add_hits: '热度 +1' }[action]
+  if (!(await confirm({ title: `批量${label}`, message: `确认对选中的 ${mids.length} 部影片执行${label}？`, danger: action !== 'add_hits', confirmText: '执行' }))) return
+  if (batchLoading.value) return
+  batchLoading.value = true
+  try {
+    const resp: any = await ApiPost('/manage/film/batch', { mids, action })
+    if (toast.result(resp, '批量操作完成')) {
+      if (action === 'delete' && mids.length === list.value.length && page.current > 1) page.current--
+      getFilmPage()
+    }
+  } catch {
+    // 请求层已统一显示网络和鉴权错误。
+  } finally {
+    batchLoading.value = false
+  }
+}
+
 const getFilmPage = () => {
+  selectedMids.value = []
   loading.value = true
   ApiGet('/manage/film/search/list', { ...params, current: page.current, pageSize: page.pageSize }).then((resp: any) => {
     if (resp.code === 0) {
@@ -197,6 +243,20 @@ onMounted(getFilmPage)
 </script>
 
 <style scoped>
+.film-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
 .film-name {
   max-width: 260px;
   font-weight: 500;

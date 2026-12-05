@@ -94,6 +94,20 @@ func TestToolBatchHitsMatchAndUpdate(t *testing.T) {
 	}
 }
 
+func TestToolBatchHitsAddsOne(t *testing.T) {
+	setupActivityTestDB(t)
+	seedHitsToolData(t)
+	results, err := logic.TL.BatchFilmHits(logic.HitsToolRequest{
+		Names: []string{"测试影片"}, Value: 1, Mode: "add", Refresh: false,
+	})
+	if err != nil || len(results) != 1 || results[0].Hits != 1 {
+		t.Fatalf("增加 1 热度失败: %v %+v", err, results)
+	}
+	if movieHits, searchHits := hitsByMid(t, 1001); movieHits != 1 || searchHits != 1 {
+		t.Fatalf("热度未同步: movie=%d search=%d", movieHits, searchHits)
+	}
+}
+
 func TestToolBatchHitsSetModeKeepsUpdateStamp(t *testing.T) {
 	setupActivityTestDB(t)
 	seedHitsToolData(t)

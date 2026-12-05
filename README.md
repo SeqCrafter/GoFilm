@@ -5,10 +5,13 @@
 ## 项目部署
 
 1. 在服务器安装 Docker Engine 和 Docker Compose 插件，将 [docker-compose.yml](./docker-compose.yml) 放到部署目录。
-2. 在同一目录创建 `.env`，填入数据库密码。首次部署可用 `openssl rand -hex 32` 生成密码。
+2. 在同一目录创建 `.env`，填入数据库密码及独立的 Redis 密码。首次部署可用 `openssl rand -hex 32` 分别生成密码。
 
    ```dotenv
-   POSTGRES_PASSWORD=替换为实际密码
+   POSTGRES_PASSWORD=替换为实际数据库密码
+   REDIS_PASSWORD=替换为独立且足够长的密码
+   # REDIS_MAXMEMORY=64mb
+   # REDIS_MEMORY_LIMIT=128m
    # APP_PORT=3601
    # GOFILM_IMAGE=ghcr.io/seqcrafter/gofilm:latest
    ```
@@ -20,7 +23,7 @@
    docker compose up -d --wait
    ```
 
-Compose 仅启动 `app` 和 PostgreSQL。Go 服务直接托管前端和 `/api`，默认只将应用端口绑定到宿主机 `127.0.0.1:3601`，PostgreSQL 不暴露宿主机端口；可通过 `APP_PORT` 调整应用端口。
+Compose 启动 `app`、PostgreSQL 和仅供内部访问的 Redis。Redis 只用于可重建的公共热点缓存，数据上限默认 `64mb`、进程内存上限默认 `128m`，不挂载持久化卷并采用 LRU 淘汰；应用不依赖 Redis 健康状态启动，连接中断时自动回退数据库。Redis 与 PostgreSQL 均不暴露宿主机端口。Go 服务直接托管前端和 `/api`，应用端口默认只绑定到宿主机 `127.0.0.1:3601`；可通过 `APP_PORT` 调整应用端口。
 
 在服务器已有的 Caddy 配置中添加站点，将所有请求代理到 app，无需单独配置前端资源或 `/api`：
 
@@ -44,6 +47,6 @@ film.example.com {
 ## 相较上游的主要改动
 
 - 重做 Vue 前台和管理后台，使用自建组件与主题，重新组织首页精选、排行榜、专题和片库筛选。
-- 数据库改为生产使用 PostgreSQL、本地开发使用 SQLite，移除 Redis 依赖。
+- 数据库改为生产使用 PostgreSQL、本地开发使用 SQLite；可选 Redis 仅缓存有内存上限的公共热点数据，不替代数据库。
 - 接入巨量资源采集和播放器，加入账号注册、观看记录、收藏和分集评论。
 - Go 服务直接托管前端和 `/api`，通过 GitHub Container Registry 发布镜像；Docker Compose 仅管理 app 和 PostgreSQL，反向代理由服务器自行配置。

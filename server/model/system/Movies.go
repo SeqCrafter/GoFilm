@@ -243,7 +243,11 @@ func SaveDetails(ml []MovieDetail) error {
 
 // UpsertMovieDetails 采集到的影片详情直接写入数据表, 已存在则更新
 func UpsertMovieDetails(ml []MovieDetail) error {
-	return collectFilmDetails(db.Mdb, ml)
+	err := collectFilmDetails(db.Mdb, ml)
+	if err == nil && len(ml) > 0 {
+		ClearPublicCache()
+	}
+	return err
 }
 
 // SaveDetail 保存单部影片信息

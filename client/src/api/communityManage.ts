@@ -41,6 +41,8 @@ export const listManagedUsers = (params: {
 
 export const changeManagedUserStatus = (id: number, status: number) => ApiPost('/manage/user/status', { id, status })
 
+export const deleteManagedUser = (id: number) => ApiPost('/manage/user/delete', { id })
+
 export const updateManagedUser = (payload: { id: number; nickName: string; email: string; role: string }) =>
   ApiPost('/manage/user/update', payload)
 

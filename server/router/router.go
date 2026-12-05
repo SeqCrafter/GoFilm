@@ -24,7 +24,8 @@ func SetupRouter() *gin.Engine {
 	api.Static(config.FilmPictureUrlPath, config.FilmPictureUploadDir)
 
 	api.GET(`/index`, controller.Index)
-	api.GET(`/cache/del`, controller.IndexCacheDel)
+	// 保留后台原调用路径，但清理公共缓存必须具备管理员权限。
+	api.GET(`/cache/del`, middleware.AuthToken(), middleware.AdminOnly(), controller.IndexCacheDel)
 	api.GET(`/config/basic`, controller.SiteBasicConfig)
 	api.GET(`/navCategory`, controller.CategoriesInfo)
 	api.GET(`/filmDetail`, controller.FilmDetail)
@@ -101,6 +102,7 @@ func SetupRouter() *gin.Engine {
 			userRoute.GET(`/list`, controller.ManageUsers)
 			userRoute.POST(`/status`, controller.ManageUserStatus)
 			userRoute.POST(`/update`, controller.ManageUserUpdate)
+			userRoute.POST(`/delete`, controller.ManageUserDelete)
 		}
 
 		// 后台工具: 目前为批量热度
@@ -167,6 +169,7 @@ func SetupRouter() *gin.Engine {
 			filmRoute.POST(`/add`, controller.FilmAdd)
 			filmRoute.GET(`/detail`, controller.ManagedFilmDetail)
 			filmRoute.POST(`/update`, controller.ManagedFilmUpdate)
+			filmRoute.POST(`/batch`, controller.ManagedFilmBatch)
 			filmRoute.GET(`/search/list`, controller.FilmSearchPage)
 			filmRoute.GET(`/search/del`, controller.FilmDelete)
 
