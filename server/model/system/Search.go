@@ -18,19 +18,19 @@ import (
 // SearchInfo 存储用于检索的信息
 type SearchInfo struct {
 	gorm.Model
-	Mid          int64   `json:"mid,string" gorm:"index:idx_search_mid"` //影片ID
-	Cid          int64   `json:"cid" gorm:"index:idx_search_cid"`        //分类ID
-	Pid          int64   `json:"pid" gorm:"index:idx_search_pid"`        //上级分类ID
-	Name         string  `json:"name"`                                   // 片名
-	SubTitle     string  `json:"subTitle"`                               // 影片子标题
-	CName        string  `json:"cName"`                                  // 分类名称
-	ClassTag     string  `json:"classTag"`                               //类型标签
-	Area         string  `json:"area"`                                   // 地区
-	Language     string  `json:"language"`                               // 语言
-	Year         int64   `json:"year" gorm:"index:idx_search_year"`      // 年份
-	Initial      string  `json:"initial"`                                // 首字母
-	Score        float64 `json:"score" gorm:"index:idx_search_score"`    //评分
-	UpdateStamp  int64   `json:"updateStamp" gorm:"index:idx_search_time"`
+	Mid          int64   `json:"mid,string" gorm:"index:idx_search_mid"`                               //影片ID
+	Cid          int64   `json:"cid" gorm:"index:idx_search_cid;index:idx_search_cid_time,priority:1"` //分类ID
+	Pid          int64   `json:"pid" gorm:"index:idx_search_pid;index:idx_search_pid_time,priority:1"` //上级分类ID
+	Name         string  `json:"name"`                                                                 // 片名
+	SubTitle     string  `json:"subTitle"`                                                             // 影片子标题
+	CName        string  `json:"cName"`                                                                // 分类名称
+	ClassTag     string  `json:"classTag"`                                                             //类型标签
+	Area         string  `json:"area"`                                                                 // 地区
+	Language     string  `json:"language"`                                                             // 语言
+	Year         int64   `json:"year" gorm:"index:idx_search_year"`                                    // 年份
+	Initial      string  `json:"initial"`                                                              // 首字母
+	Score        float64 `json:"score" gorm:"index:idx_search_score"`                                  //评分
+	UpdateStamp  int64   `json:"updateStamp" gorm:"index:idx_search_time;index:idx_search_pid_time,priority:2;index:idx_search_cid_time,priority:2"`
 	Hits         int64   `json:"hits" gorm:"index:idx_search_hits"`            // 热度排行
 	State        string  `json:"state"`                                        //状态 正片|预告
 	Remarks      string  `json:"remarks"`                                      // 完结 | 更新至x集
@@ -57,6 +57,15 @@ func CreateSearchTable() {
 		err := db.Mdb.AutoMigrate(&SearchInfo{})
 		if err != nil {
 			log.Println("Create Table SearchInfo Failed: ", err)
+		}
+		return
+	}
+	migrator := db.Mdb.Migrator()
+	for _, name := range []string{"idx_search_pid_time", "idx_search_cid_time"} {
+		if !migrator.HasIndex(&SearchInfo{}, name) {
+			if err := migrator.CreateIndex(&SearchInfo{}, name); err != nil {
+				log.Println("创建分类时间索引失败", err)
+			}
 		}
 	}
 }
@@ -359,12 +368,18 @@ func rankPeriodStart(period string) int64 {
 
 // GetRankList 获取热度榜单分页数据
 func GetRankList(period string, page *Page) []SearchInfo {
+	return rankRows(period, page, true)
+}
+
+func rankRows(period string, page *Page, withTotal bool) []SearchInfo {
 	qw := db.Mdb.Model(&SearchInfo{})
 	if start := rankPeriodStart(period); start > 0 {
 		qw = qw.Where("update_stamp >= ?", start)
 	}
 	// 返回分页参数
-	GetPage(qw, page)
+	if withTotal {
+		GetPage(qw, page)
+	}
 	var sl []SearchInfo
 	if err := qw.Order("hits DESC, update_stamp DESC").Limit(page.PageSize).
 		Offset((page.Current - 1) * page.PageSize).Find(&sl).Error; err != nil {
@@ -373,7 +388,7 @@ func GetRankList(period string, page *Page) []SearchInfo {
 	}
 	// 周期内没有数据时回退为全量榜单
 	if len(sl) <= 0 && rankPeriodStart(period) > 0 {
-		return GetRankList("", page)
+		return rankRows("", page, withTotal)
 	}
 	return sl
 }
@@ -384,7 +399,28 @@ func GetRankTop(period string, limit int) []SearchInfo {
 		limit = config.DefaultRankSize
 	}
 	page := Page{PageSize: limit, Current: 1}
-	return GetRankList(period, &page)
+	return rankRows(period, &page, false)
+}
+
+// HomeMovieIDs 首页只取前几部，无需分页总数或完整的检索行。
+func HomeMovieIDs(category *CategoryTree, limit int) []int64 {
+	q := db.Mdb.Model(&SearchInfo{})
+	if category == nil {
+		q = q.Order("update_stamp DESC, id DESC")
+	} else {
+		if category.Children != nil {
+			q = q.Where("pid = ?", category.Id)
+		} else {
+			q = q.Where("cid = ?", category.Id)
+		}
+		q = q.Order("update_stamp DESC")
+	}
+	var ids []int64
+	if err := q.Limit(limit).Pluck("mid", &ids).Error; err != nil {
+		log.Println(err)
+		return nil
+	}
+	return ids
 }
 
 // GetLatestSearchInfos 获取最近更新的影片检索信息

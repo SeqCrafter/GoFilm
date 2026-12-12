@@ -78,9 +78,11 @@ func HandleSearchTags(pid int64, kind, preTags string) {
 	}
 }
 
-func handleSearchTagsDB(database *gorm.DB, pid int64, kind, preTags string) error {
+var tagWhitespace = regexp.MustCompile(`[\s\n\r]+`)
+
+func splitSearchTags(preTags string) []string {
 	// 先处理字符串中的空白符
-	preTags = regexp.MustCompile(`[\s\n\r]+`).ReplaceAllString(preTags, "")
+	preTags = tagWhitespace.ReplaceAllString(preTags, "")
 	if len(preTags) <= 0 {
 		return nil
 	}
@@ -96,14 +98,58 @@ func handleSearchTagsDB(database *gorm.DB, pid int64, kind, preTags string) erro
 		sep = "、"
 	}
 	if sep == "" {
-		return addSearchTagScoreDB(database, pid, kind, preTags)
+		return []string{preTags}
 	}
-	for _, t := range strings.Split(preTags, sep) {
+	return strings.Split(preTags, sep)
+}
+
+func handleSearchTagsDB(database *gorm.DB, pid int64, kind, preTags string) error {
+	for _, t := range splitSearchTags(preTags) {
 		if err := addSearchTagScoreDB(database, pid, kind, t); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// 同一批中每个冲突键只写一次，避免 PostgreSQL 在同一条 INSERT 中重复更新目标行。
+func addNewFilmTags(tx *gorm.DB, inserts []SearchInfo) error {
+	type key struct {
+		pid         int64
+		kind, value string
+	}
+	positions := make(map[key]int)
+	var tags []SearchTag
+	for _, s := range inserts {
+		if s.Pid <= 0 {
+			continue
+		}
+		for _, field := range []struct{ kind, value string }{{"Plot", s.ClassTag}, {"Area", s.Area}, {"Language", s.Language}} {
+			for _, raw := range splitSearchTags(field.value) {
+				value := strings.TrimSpace(raw)
+				if value == "" {
+					continue
+				}
+				k := key{s.Pid, field.kind, value}
+				if pos, ok := positions[k]; ok {
+					tags[pos].Score++
+					continue
+				}
+				positions[k] = len(tags)
+				tags = append(tags, SearchTag{Pid: s.Pid, Kind: field.kind, Name: value, Value: value, Score: 1})
+			}
+		}
+	}
+	if len(tags) == 0 {
+		return nil
+	}
+	return tx.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "pid"}, {Name: "kind"}, {Name: "value"}},
+		DoUpdates: clause.Assignments(map[string]any{
+			"score": gorm.Expr("? + ?", clause.Column{Table: clause.CurrentTable, Name: "score"}, clause.Column{Table: "excluded", Name: "score"}),
+			"name":  clause.Column{Table: "excluded", Name: "name"},
+		}),
+	}).CreateInBatches(&tags, 200).Error
 }
 
 // AddSearchTagScore 标签分值累加, 不存在则新增

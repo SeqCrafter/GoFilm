@@ -413,10 +413,14 @@ func GetBasicInfoByMid(mid int64) MovieBasicInfo {
 
 // GetBasicInfoByIds 通过searchInfo 获取影片的基本信息, 返回顺序与传入的ids一致
 func GetBasicInfoByIds(ids []int64) []MovieBasicInfo {
-	// 初始化返回值
-	var l []MovieBasicInfo
-	if len(ids) <= 0 {
-		return l
+	return BasicInfoMap(ids).Ordered(ids)
+}
+
+type BasicFilms map[int64]MovieBasicInfo
+
+func BasicInfoMap(ids []int64) BasicFilms {
+	if len(ids) == 0 {
+		return nil
 	}
 	var ml []MovieDetail
 	if err := db.Mdb.Model(&MovieDetail{}).Select("id, mid, cid, pid, name, sub_title, c_name, state, picture, actor, director,"+
@@ -425,11 +429,16 @@ func GetBasicInfoByIds(ids []int64) []MovieBasicInfo {
 		return nil
 	}
 	// 按传入的 ids 顺序组装返回数据
-	bMap := make(map[int64]MovieBasicInfo, len(ml))
+	bMap := make(BasicFilms, len(ml))
+	replaceListPictures(ml)
 	for _, m := range ml {
-		ReplaceDetailPic(&m)
 		bMap[m.Mid] = ConvertBasicInfo(m)
 	}
+	return bMap
+}
+
+func (bMap BasicFilms) Ordered(ids []int64) []MovieBasicInfo {
+	var l []MovieBasicInfo
 	for _, id := range ids {
 		if b, ok := bMap[id]; ok {
 			l = append(l, b)
@@ -628,12 +637,14 @@ func BatchUpdateFilmHits(names []string, hits int64, add, refresh bool, now int6
 	return results, nil
 }
 
+var releaseYearPattern = regexp.MustCompile(`[1-9][0-9]{3}`)
+
 // ConvertSearchInfo 将detail信息处理成 searchInfo
 func ConvertSearchInfo(m MovieDetail) SearchInfo {
 	score, _ := strconv.ParseFloat(m.DbScore, 64)
 	stamp, _ := time.ParseInLocation(time.DateTime, m.UpdateTime, time.Local)
 	// detail中的年份信息并不准确, 因此采用 ReleaseDate中的年份
-	year, err := strconv.ParseInt(regexp.MustCompile(`[1-9][0-9]{3}`).FindString(m.ReleaseDate), 10, 64)
+	year, err := strconv.ParseInt(releaseYearPattern.FindString(m.ReleaseDate), 10, 64)
 	if err != nil {
 		year = 0
 	}

@@ -53,58 +53,44 @@ func (i *IndexLogic) loadIndexPage() map[string]interface{} {
 	}
 	// 返回分类信息
 	Info["category"] = tree
-	// 2. 提供用于首页展示的顶级分类影片信息, 每分类 14条数据
+	// 各区块只查 ID，合并后一次读取影片和本地封面。
+	const size = 14
+	rank := system.GetRankTop("week", size)
+	latest := system.HomeMovieIDs(nil, size)
+	all := append([]int64(nil), latest...)
+	trending := make([]int64, 0, len(rank))
+	for _, row := range rank {
+		trending = append(trending, row.Mid)
+	}
+	all = append(all, trending...)
+	categories := make([][]int64, len(tree.Children))
+	for j, c := range tree.Children {
+		categories[j] = system.HomeMovieIDs(c, size)
+		all = append(all, categories[j]...)
+	}
+	films := system.BasicInfoMap(all)
 	var list []map[string]interface{}
-	for _, c := range tree.Children {
-		// 生成分页参数
-		page := system.Page{PageSize: 14, Current: 1}
-		// 获取最近上映影片和本月热门影片
-		var movies []system.MovieBasicInfo
+	for j, c := range tree.Children {
+		page := system.Page{PageSize: size, Current: 1}
 		var hotMovies []system.SearchInfo
 		if c.Children != nil {
-			movies = system.GetMovieListByPid(c.Id, &page)
 			hotMovies = system.GetHotMovieByPid(c.Id, &page)
 		} else {
-			movies = system.GetMovieListByCid(c.Id, &page)
 			hotMovies = system.GetHotMovieByCid(c.Id, &page)
 		}
-		item := map[string]interface{}{"nav": c, "movies": movies, "hot": hotMovies}
-		list = append(list, item)
+		list = append(list, map[string]interface{}{"nav": c, "movies": films.Ordered(categories[j]), "hot": hotMovies})
 	}
 	Info["content"] = list
-	// 3. 获取首页轮播数据
 	Info["banners"] = system.GetBanners()
-	// 4. 正在热播 / 最新上架 / 热度排行 / 专题合集
-	Info["trending"] = i.Trending(14)
-	Info["newArrivals"] = i.NewArrivals(14)
-	Info["rank"] = system.GetRankTop("week", config.DefaultRankSize)
+	Info["trending"] = films.Ordered(trending)
+	Info["newArrivals"] = films.Ordered(latest)
+	Info["rank"] = rank[:min(len(rank), config.DefaultRankSize)]
 	Info["topics"] = system.GetTopics()
 	// 不存在首页数据缓存时将查询数据缓存到数据库中
 	if !cache.Enabled() {
 		system.DataCache(config.IndexCacheKey, Info)
 	}
 	return Info
-}
-
-// Trending 全站热播影片, 按热度排序
-func (i *IndexLogic) Trending(size int) []system.MovieBasicInfo {
-	sl := system.GetRankTop("week", size)
-	ids := make([]int64, 0, len(sl))
-	for _, s := range sl {
-		ids = append(ids, s.Mid)
-	}
-	return system.GetBasicInfoByIds(ids)
-}
-
-// NewArrivals 全站最新上架的影片
-func (i *IndexLogic) NewArrivals(size int) []system.MovieBasicInfo {
-	page := system.Page{PageSize: size, Current: 1}
-	sl := system.GetLatestSearchInfos(&page)
-	ids := make([]int64, 0, len(sl))
-	for _, s := range sl {
-		ids = append(ids, s.Mid)
-	}
-	return system.GetBasicInfoByIds(ids)
 }
 
 // RankList 榜单分页数据

@@ -169,13 +169,16 @@ func remember[T any](s *Store, key string, ttl time.Duration, load func() (T, er
 		return load()
 	}
 	fullKey := s.prefix + ":" + generation + ":" + key
+	// 仅执行回调的请求复用已解码结果，等待者各自解码，避免共享可变对象。
+	var hit *T
 	data, err, _ := s.groups.Do(fullKey, func() (any, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), operationTimeout)
 		raw, err := s.client.Get(ctx, fullKey).Bytes()
 		cancel()
-		if err == nil && len(raw) <= MaxEntryBytes && json.Valid(raw) {
+		if err == nil && len(raw) <= MaxEntryBytes {
 			var value T
 			if json.Unmarshal(raw, &value) == nil {
+				hit = &value
 				return raw, nil
 			}
 		}
@@ -205,6 +208,9 @@ func remember[T any](s *Store, key string, ttl time.Duration, load func() (T, er
 	var value T
 	if err != nil {
 		return value, err
+	}
+	if hit != nil {
+		return *hit, nil
 	}
 	return value, json.Unmarshal(data.([]byte), &value)
 }

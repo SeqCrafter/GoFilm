@@ -5,7 +5,11 @@
         <nav class="play__breadcrumb" aria-label="当前位置"><RouterLink to="/">首页</RouterLink><span>/</span><RouterLink :to="`/vod/type/${detail.pid || 1}`">{{ detail.cName || '片库' }}</RouterLink><span>/</span><RouterLink :to="detailLocation">{{ detail.name || '加载中' }}</RouterLink><span>/</span><span>{{ current.episode }}</span></nav>
         <div class="play__layout">
           <div class="play__main">
-            <div class="play__stage"><iframe v-if="iframeSrc" :key="iframeSrc" :src="iframeSrc" class="play__player-container" title="巨量播放器" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen/><div v-else class="play__placeholder"><p>{{ loaded ? '暂无可用播放地址' : '正在加载播放器…' }}</p></div></div>
+            <div class="play__stage">
+              <JuliangShare v-if="isJuliangShare(iframeSrc, currentPlayFrom)" :source="iframeSrc" :resume-seconds="resumeSeconds" @progress="updateProgress"/>
+              <iframe v-else-if="iframeSrc && (currentPlayFrom === 'jlplayer' || playerUrl !== undefined)" :key="iframeSrc" :src="iframeSrc" class="play__player-container" title="巨量播放器" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen/>
+              <div v-else class="play__placeholder"><p>{{ loaded && !iframeSrc ? '暂无可用播放地址' : '正在加载播放器…' }}</p></div>
+            </div>
             <div class="play__bar">
               <div class="play__info"><RouterLink class="play__title" :to="detailLocation">{{ detail.name }}<span v-if="current.episode" class="play__episode">{{ current.episode }}</span></RouterLink><div class="play__meta"><span v-if="detail.year">{{ detail.year }}</span><span v-if="detail.area">{{ detail.area }}</span><span v-if="detail.cName">{{ detail.cName }}</span><span v-if="detail.remarks">{{ detail.remarks }}</span><span v-if="sourceName">· {{ sourceName }}</span></div></div>
               <div class="play__controls"><button class="chip play__next" type="button" :disabled="!hasNext" @click="nextEpisode">下一集 ›</button><button class="chip" type="button" :aria-pressed="favorite" @click="toggleFavorite"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" :fill="favorite ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5"/></svg>{{ favorite ? '已收藏' : '收藏' }}</button><ShareButton v-if="detail.mid" :url="shareLink" :title="detail.name"/><button class="chip" type="button" :aria-pressed="theater" aria-label="切换影院模式" @click="theater = !theater"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 7h18v13H3zM8 2l4 5 4-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>{{ theater ? '退出影院' : '影院模式' }}</button><button class="chip" type="button" aria-label="播放报错" @click="reportOpen = true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 21V3c5-4 11 5 16 0v11c-5 5-11-4-16 0" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>报错</button></div>
@@ -46,12 +50,13 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import { plainText } from '@/utils/format'
 import FilmComments from '@/components/media/FilmComments.vue'
 import ShareButton from '@/components/media/ShareButton.vue'
-import { buildPlayerUrl } from '@/utils/juliangPlayer'
+import JuliangShare from '@/components/media/JuliangShare.vue'
+import { buildPlayerUrl, isJuliangShare, matchingProgress } from '@/utils/juliangPlayer'
 import { loadSiteConfig } from '@/utils/siteConfig'
 const route = useRoute(); const router = useRouter()
 const theater = ref(false)
 // 后台可配置的播放器地址, 为空时使用内置的巨量解析入口
-const playerUrl = ref('')
+const playerUrl = ref<string>()
 const reportOpen = ref(false)
 const reportText = ref('')
 const reporting = ref(false)
@@ -59,6 +64,7 @@ const loaded = ref(false); const activeSource = ref<string | number>(''); const 
 let loadSeq = 0
 const sources = computed<any[]>(() => Array.isArray(detail.value.list) ? detail.value.list : [])
 const currentPlayFrom = computed(() => sources.value.find(s => String(s.id) === String(activeSource.value))?.playFrom || '')
+// 解析线路等后台配置就绪再加载，避免先把片源发往默认解析站。
 const iframeSrc = computed(() => buildPlayerUrl(currentUrl.value, currentPlayFrom.value, playerUrl.value))
 const currentEpisodes = computed<any[]>(() => { const s = sources.value.find((x) => String(x.id) === String(activeSource.value)) || sources.value[0]; return Array.isArray(s?.linkList) ? s.linkList : [] })
 const description = computed(() => plainText(detail.value.content))
@@ -80,8 +86,17 @@ const currentIndex = computed(() => currentEpisodes.value.findIndex((e) => e.lin
 const hasNext = computed(() => currentIndex.value >= 0 && currentIndex.value < currentEpisodes.value.length - 1)
 const shareLink = computed(() => playUrl(detail.value.mid, activeSource.value, currentIndex.value < 0 ? 0 : currentIndex.value))
 const isLoggedIn = () => Boolean(getToken()?.value)
-// 官方 iframe 没有公开进度/结束事件协议，只记录站内选中的集数。
-// 不读取跨域 DOM，也不伪造精确进度；播放器内部选集不回写本站。
+const resumeSeconds = ref(0)
+let lastSync = 0
+const updateProgress = (value: { progress: number; duration: number }) => {
+  if (!playingEntry || playingUser !== authState.user?.id) return
+  playingEntry.progress = value.progress
+  if (value.duration || playingEntry.duration < value.progress) playingEntry.duration = value.duration
+  if (Date.now() - lastSync >= 15000) {
+    lastSync = Date.now()
+    void saveServerHistory()
+  }
+}
 let playingEntry: HistoryEntry | null = null
 let playingUser: number | undefined
 let historyWrites: Promise<unknown> = Promise.resolve()
@@ -103,17 +118,20 @@ const saveCookieHistory = () => {
   try { const raw = cookieUtil.getCookie(COOKIE_KEY_MAP.FILM_HISTORY); const history = raw ? JSON.parse(raw) : {}; history[String(detail.value.mid)] = { name: detail.value.name, picture: detail.value.picture, link: shareLink.value, episode: current.value.episode || '播放', timeStamp: Date.now() }; cookieUtil.setCookie(COOKIE_KEY_MAP.FILM_HISTORY, JSON.stringify(history)) } catch { /* malformed legacy cookie is ignored */ }
 }
 const saveHistory = () => { if (isLoggedIn()) void saveServerHistory(); else saveCookieHistory() }
-const setupPlayer = (url: string) => {
+const setupPlayer = (url: string, history: HistoryEntry | null = null) => {
   currentUrl.value = url
-  playingEntry = iframeSrc.value ? { mid: detail.value.mid, sourceId: String(activeSource.value), episodeIndex: currentIndex.value, episode: String(current.value.episode || ''), progress: 0, duration: 0 } : null
+  const saved = matchingProgress(history, String(detail.value.mid), String(activeSource.value), currentIndex.value)
+  resumeSeconds.value = saved?.progress || 0
+  lastSync = 0
+  playingEntry = iframeSrc.value ? { mid: detail.value.mid, sourceId: String(activeSource.value), episodeIndex: currentIndex.value, episode: String(current.value.episode || ''), progress: resumeSeconds.value, duration: saved?.duration || 0 } : null
   playingUser = authState.user?.id
 }
-const applyEpisode = async (index: number, replace = true) => {
+const applyEpisode = async (index: number, replace = true, history: HistoryEntry | null = null) => {
   const ep = currentEpisodes.value[index]; if (!ep) return
   if (playingEntry) saveHistory()
   current.value = ep
   ++loadSeq
-  setupPlayer(ep.link)
+  setupPlayer(ep.link, history)
   saveHistory()
   if (replace) await router.replace({ path: '/vod/play', query: { id: String(detail.value.mid), sid: String(activeSource.value), ep: String(index) } })
 }
@@ -136,8 +154,8 @@ const load = async () => {
     if (route.path === '/vod/play' && String(route.query.id ?? '') === id && detail.value.name) {
       setPageTitle(`${detail.value.name} · 在线播放`)
     }
-    activeSource.value = requestedSource || data.currentPlayFrom || sources.value[0]?.id || ''; current.value = data.current || {}; currentUrl.value = current.value?.link || ''
-    let history: any = null
+    activeSource.value = requestedSource || data.currentPlayFrom || sources.value[0]?.id || ''; current.value = data.current || {}
+    let history: HistoryEntry | null = null
     if (isLoggedIn() && detail.value.mid) { try { history = await mediaApi.findHistory(detail.value.mid) } catch { history = null } }
     if (seq !== loadSeq) return
     let source = activeSource.value; let epIndex = requestedEp ?? Number(data.currentEpisode ?? 0)
@@ -145,8 +163,8 @@ const load = async () => {
     if (!sources.value.some(s => String(s.id) === String(activeSource.value))) activeSource.value = sources.value[0]?.id || ''
     if (!currentEpisodes.value[epIndex]) epIndex = 0
     loaded.value = true
-    if (currentEpisodes.value[epIndex]) await applyEpisode(epIndex, false)
-    else if (currentUrl.value) { setupPlayer(currentUrl.value); saveHistory() }
+    if (currentEpisodes.value[epIndex]) await applyEpisode(epIndex, false, history)
+    else if (current.value.link) { setupPlayer(current.value.link, history); saveHistory() }
     if (isLoggedIn() && detail.value.mid) { try { favorite.value = (await mediaApi.checkFavorite(detail.value.mid)).favorite } catch { favorite.value = false } }
   } catch { loaded.value = true }
 }

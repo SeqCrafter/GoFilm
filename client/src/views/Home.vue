@@ -105,6 +105,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive } from 'vue'
 import { ApiGet } from '@/utils/request'
+import { loadSiteConfig } from '@/utils/siteConfig'
 import HeroBanner from '@/components/media/HeroBanner.vue'
 import Marquee from '@/components/layout/Marquee.vue'
 import SectionHeader from '@/components/media/SectionHeader.vue'
@@ -150,8 +151,9 @@ const noticeText = computed(() => {
 const hitsOf = (i: number) => Number(data.rank[i]?.hits ?? 0)
 
 const loadRank = () => {
-  ApiGet('/rank/top', { period: data.period, limit: 10 }).then((resp: any) => {
-    if (resp?.code === 0) data.rank = resp.data?.list || []
+  const period = data.period
+  ApiGet('/rank/top', { period, limit: 10 }).then((resp: any) => {
+    if (period === data.period && resp?.code === 0) data.rank = resp.data?.list || []
   })
 }
 
@@ -173,9 +175,11 @@ const loadIndex = async () => {
     data.trending = d.trending || []
     data.newArrivals = d.newArrivals || []
     data.topics = d.topics || []
-    data.rank = d.rank || []
-    // /index 的 rank 是检索统计行，不含海报；用榜单接口返回的影片资料替换。
-    loadRank()
+    // 周榜与热播共用同一批影片，按字符串 ID 匹配，兼容旧首页缓存。
+    const rank = d.rank || []
+    const weekly = rank.map((row: any) => data.trending.find(m => m.id === row.mid))
+    if (weekly.every(Boolean)) data.rank = weekly
+    else loadRank()
   } catch {
     data.error = '暂时无法加载影片，请稍后重试'
   } finally {
@@ -184,11 +188,7 @@ const loadIndex = async () => {
 }
 
 onMounted(() => {
-  ApiGet('/config/basic').then((resp: any) => {
-    if (resp?.code === 0) {
-      site.notice = resp.data?.notice || ''
-    }
-  }).catch(() => undefined)
+  loadSiteConfig().then(config => { site.notice = config.notice || '' })
   loadIndex()
 })
 </script>

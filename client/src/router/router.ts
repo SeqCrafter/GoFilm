@@ -5,20 +5,20 @@ import {
 } from "vue-router";
 
 import Home from "../views/Home.vue";
-import Detail from "../views/Detail.vue";
-import Play from "../views/Play.vue";
-import Browse from "../views/Browse.vue";
-import Search from "../views/Search.vue";
-import Rank from "../views/Rank.vue";
-import Topic from "../views/Topic.vue";
-import TopicDetail from "../views/TopicDetail.vue";
-import Login from "../views/Login.vue";
-import AdminLogin from "../views/manage/AdminLogin.vue";
-import NotFound from "../views/NotFound.vue";
-import UserMedia from "../views/UserMedia.vue";
-import UserCenter from "../views/user/UserCenter.vue";
-import UserProfile from "../views/user/Profile.vue";
-import UserSecurity from "../views/user/Security.vue";
+const Detail = () => import("../views/Detail.vue");
+const Play = () => import("../views/Play.vue");
+const Browse = () => import("../views/Browse.vue");
+const Search = () => import("../views/Search.vue");
+const Rank = () => import("../views/Rank.vue");
+const Topic = () => import("../views/Topic.vue");
+const TopicDetail = () => import("../views/TopicDetail.vue");
+const Login = () => import("../views/Login.vue");
+const AdminLogin = () => import("../views/manage/AdminLogin.vue");
+const NotFound = () => import("../views/NotFound.vue");
+const UserMedia = () => import("../views/UserMedia.vue");
+const UserCenter = () => import("../views/user/UserCenter.vue");
+const UserProfile = () => import("../views/user/Profile.vue");
+const UserSecurity = () => import("../views/user/Security.vue");
 
 // 管理后台: 按需加载, 前台访问时不下载后台代码
 const ManageHome = () => import("../views/manage/ManageHome.vue");

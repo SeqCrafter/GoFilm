@@ -11,7 +11,11 @@ import (
 	"gorm.io/gorm"
 )
 
-const juliangSourceMigrationKey = "migration.collect.juliang.v1"
+const (
+	juliangSourceMigrationKey     = "migration.collect.juliang.v1"
+	juliangPlayerMigrationVersion = "done:jlplayer"
+	legacyJuliangURL              = "https://api.juliang.live/api/provide/vod/from/jlm3u8/at/json/"
+)
 
 // MigrateJuliangSource 一次性替换采集源及被移除源的分类映射。
 // 不访问网络、不修改影片/本站分类/定时任务；事务失败时不记录完成标记。
@@ -21,7 +25,7 @@ func MigrateJuliangSource() error {
 		if err := tx.Where("key = ?", juliangSourceMigrationKey).Limit(1).Find(&markers).Error; err != nil {
 			return err
 		}
-		if len(markers) > 0 {
+		if len(markers) > 0 && markers[0].Value != "done" {
 			return nil
 		}
 		var configs []SysConfig
@@ -33,6 +37,24 @@ func MigrateJuliangSource() error {
 			if err := json.Unmarshal([]byte(configs[0].Value), &old); err != nil {
 				return fmt.Errorf("采集源配置解析失败, 未执行迁移: %w", err)
 			}
+		}
+		// 已完成旧版迁移的站点只升级默认主站地址，不再重建来源或删除映射。
+		if len(markers) > 0 {
+			for i, source := range old {
+				if source.Grade != MasterCollect || source.Uri != legacyJuliangURL || source.CollectType != CollectVideo || source.ResultModel != JsonResult {
+					continue
+				}
+				old[i].Uri = util.JuliangAPIURL
+				data, err := json.Marshal(old)
+				if err != nil {
+					return err
+				}
+				if err := tx.Model(&configs[0]).Update("value", string(data)).Error; err != nil {
+					return err
+				}
+				break
+			}
+			return tx.Save(&SysConfig{Key: juliangSourceMigrationKey, Value: juliangPlayerMigrationVersion}).Error
 		}
 		source := FilmSource{Name: "巨量资源", Uri: util.JuliangAPIURL, Grade: MasterCollect,
 			ResultModel: JsonResult, CollectType: CollectVideo, State: false, Interval: 2000}
@@ -52,7 +74,7 @@ func MigrateJuliangSource() error {
 		if source.Id == "" {
 			source.Id = util.GenerateSalt()
 		}
-		// 使用单组智能 M3U8 官方入口, 保留已配置 URL 的全部查询参数。
+		// 使用 jlplayer 完整播放页入口, 保留已配置 URL 的全部查询参数。
 		u, _ := url.Parse(source.Uri)
 		canonical, _ := url.Parse(util.JuliangAPIURL)
 		canonical.RawQuery = u.RawQuery
@@ -78,6 +100,6 @@ func MigrateJuliangSource() error {
 				}
 			}
 		}
-		return tx.Save(&SysConfig{Key: juliangSourceMigrationKey, Value: "done"}).Error
+		return tx.Save(&SysConfig{Key: juliangSourceMigrationKey, Value: juliangPlayerMigrationVersion}).Error
 	})
 }

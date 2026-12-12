@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -50,74 +49,132 @@ func InitFilmManage(database *gorm.DB) error {
 }
 
 func syncFilmSearch(tx *gorm.DB, m MovieDetail) error {
-	s := ConvertSearchInfo(m)
-	s.Year, _ = strconv.ParseInt(m.Year, 10, 64)
-	values := map[string]any{"cid": s.Cid, "pid": s.Pid, "name": s.Name, "sub_title": s.SubTitle, "c_name": s.CName, "class_tag": s.ClassTag, "area": s.Area, "language": s.Language, "year": s.Year, "initial": s.Initial, "score": s.Score, "hits": s.Hits, "update_stamp": s.UpdateStamp, "state": s.State, "remarks": s.Remarks, "release_stamp": s.ReleaseStamp, "updated_at": time.Now()}
-	var count int64
-	if err := tx.Unscoped().Model(&SearchInfo{}).Where("mid = ?", m.Mid).Count(&count).Error; err != nil {
+	return syncSearchBatch(tx, []MovieDetail{m})
+}
+
+// mid 在检索表中不唯一。按主键更新所有历史行，保留创建时间和软删除状态。
+func syncSearchBatch(tx *gorm.DB, movies []MovieDetail) error {
+	mids := make([]int64, 0, len(movies))
+	for _, m := range movies {
+		mids = append(mids, m.Mid)
+	}
+	var rows []SearchInfo
+	if err := tx.Unscoped().Select("id", "mid").Where("mid IN ?", mids).Find(&rows).Error; err != nil {
 		return err
 	}
-	if count == 0 {
-		if err := tx.Create(&s).Error; err != nil {
+	ids := make(map[int64][]uint, len(rows))
+	for _, r := range rows {
+		ids[r.Mid] = append(ids[r.Mid], r.ID)
+	}
+	var inserts, updates []SearchInfo
+	for _, m := range movies {
+		s := ConvertSearchInfo(m)
+		s.Year, _ = strconv.ParseInt(m.Year, 10, 64)
+		if len(ids[m.Mid]) == 0 {
+			inserts = append(inserts, s)
+			continue
+		}
+		for _, id := range ids[m.Mid] {
+			s.ID = id
+			updates = append(updates, s)
+		}
+	}
+	if len(updates) > 0 {
+		conflict := clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{
+			"cid", "pid", "name", "sub_title", "c_name", "class_tag", "area", "language", "year", "initial", "score", "hits", "update_stamp", "state", "remarks", "release_stamp", "updated_at",
+		})}
+		if err := tx.Clauses(conflict).CreateInBatches(&updates, 200).Error; err != nil {
 			return err
 		}
-		if s.Pid > 0 && tx.Migrator().HasTable(&SearchTag{}) {
-			for _, tag := range []struct{ kind, value string }{{"Plot", s.ClassTag}, {"Area", s.Area}, {"Language", s.Language}} {
-				if err := handleSearchTagsDB(tx, s.Pid, tag.kind, tag.value); err != nil {
-					return err
-				}
-			}
-		}
+	}
+	if len(inserts) == 0 {
 		return nil
 	}
-	// 更新所有同 mid 的检索行，但不解除原有的软删除或分类屏蔽状态。
-	return tx.Unscoped().Model(&SearchInfo{}).Where("mid = ?", m.Mid).Updates(values).Error
+	if err := tx.CreateInBatches(&inserts, 200).Error; err != nil {
+		return err
+	}
+	if !tx.Migrator().HasTable(&SearchTag{}) {
+		return nil
+	}
+	return addNewFilmTags(tx, inserts)
 }
 
 func collectFilmDetails(database *gorm.DB, movies []MovieDetail) error {
 	for start := 0; start < len(movies); start += 200 {
-		end := start + 200
-		if end > len(movies) {
-			end = len(movies)
-		}
-		if err := WithFilmWrite(database, func(tx *gorm.DB) error {
-			for _, incoming := range movies[start:end] {
-				var old MovieDetail
-				err := tx.Where("mid = ?", incoming.Mid).First(&old).Error
-				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-					return err
-				}
-				if err == nil {
-					if old.SourceID != "" && old.SourceID != incoming.SourceID {
-						return errors.New("同一 mid 属于不同采集来源，拒绝覆盖")
-					}
-					// 保留原有采集更新字段策略，不推断历史来源，不覆盖手工修改的名称与分类。
-					old.PlayList, old.PlayFrom, old.DownloadList = incoming.PlayList, incoming.PlayFrom, incoming.DownloadList
-					old.Remarks, old.State, old.UpdateTime = incoming.Remarks, incoming.State, incoming.UpdateTime
-					old.AddTime, old.DbScore = incoming.AddTime, incoming.DbScore
-					// 热度只增不减: 源站热度恒为 0 时会清掉手动设置的热度, 仅当源站热度更高时才更新。
-					if incoming.Hits > old.Hits {
-						old.Hits = incoming.Hits
-					}
-					old.Picture, old.Content, old.ClassTag = incoming.Picture, incoming.Content, incoming.ClassTag
-					incoming = old
-				} else {
-					incoming.Id, incoming.Revision = 0, 0
-				}
-				incoming.Revision++
-				if err := tx.Save(&incoming).Error; err != nil {
-					return err
-				}
-				if err := syncFilmSearch(tx, incoming); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
+		batch := movies[start:min(start+200, len(movies))]
+		if err := WithFilmWrite(database, func(tx *gorm.DB) error { return collectFilmBatch(tx, batch) }); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func collectFilmBatch(tx *gorm.DB, batch []MovieDetail) error {
+	mids := make([]int64, 0, len(batch))
+	for _, m := range batch {
+		mids = append(mids, m.Mid)
+	}
+	// 只读取合并与检索所需字段，跳过旧播放列表和长文本的反序列化。
+	var existing []MovieDetail
+	if err := tx.Select("id, mid, source_id, revision, hits, cid, pid, name, sub_title, c_name, area, language, year, initial, release_date").Where("mid IN ?", mids).Find(&existing).Error; err != nil {
+		return err
+	}
+	byID := make(map[int64]MovieDetail, len(batch))
+	for _, m := range existing {
+		byID[m.Mid] = m
+	}
+	// 按输入顺序合并重复 mid，保留每次采集的版本递增和最高热度。
+	for _, incoming := range batch {
+		if old, ok := byID[incoming.Mid]; ok {
+			if old.SourceID != "" && old.SourceID != incoming.SourceID {
+				return errors.New("同一 mid 属于不同采集来源，拒绝覆盖")
+			}
+			// 保留原有采集更新字段策略，不推断历史来源，不覆盖手工修改的名称与分类。
+			old.PlayList, old.PlayFrom, old.DownloadList = incoming.PlayList, incoming.PlayFrom, incoming.DownloadList
+			old.Remarks, old.State, old.UpdateTime = incoming.Remarks, incoming.State, incoming.UpdateTime
+			old.AddTime, old.DbScore = incoming.AddTime, incoming.DbScore
+			// 热度只增不减: 源站热度恒为 0 时会清掉手动设置的热度, 仅当源站热度更高时才更新。
+			if incoming.Hits > old.Hits {
+				old.Hits = incoming.Hits
+			}
+			old.Picture, old.Content, old.ClassTag = incoming.Picture, incoming.Content, incoming.ClassTag
+			incoming = old
+		} else {
+			incoming.Id, incoming.Revision = 0, 0
+		}
+		incoming.Revision++
+
+		byID[incoming.Mid] = incoming
+	}
+	var inserts, updates []MovieDetail
+	merged := make([]MovieDetail, 0, len(byID))
+	for _, mid := range mids {
+		m, ok := byID[mid]
+		if !ok {
+			continue
+		}
+		delete(byID, mid)
+		merged = append(merged, m)
+		if m.Id == 0 {
+			inserts = append(inserts, m)
+		} else {
+			updates = append(updates, m)
+		}
+	}
+	if len(inserts) > 0 {
+		if err := tx.Create(&inserts).Error; err != nil {
+			return err
+		}
+	}
+	if len(updates) > 0 {
+		conflict := clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{
+			"play_list", "play_from", "download_list", "remarks", "state", "update_time", "add_time", "db_score", "hits", "picture", "content", "class_tag", "revision",
+		})}
+		if err := tx.Clauses(conflict).Create(&updates).Error; err != nil {
+			return err
+		}
+	}
+	return syncSearchBatch(tx, merged)
 }
 
 // 管理 API 的整数以十进制字符串传输，避免大 ID 被 JavaScript 转为浮点数。

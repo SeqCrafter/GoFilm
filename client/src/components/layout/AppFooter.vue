@@ -45,19 +45,15 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ApiGet } from '@/utils/request'
+import { loadSiteConfig, loadNavCategories } from '@/utils/siteConfig'
 
 const site = ref<Record<string, any>>({})
 const navs = ref<any[]>([])
 const year = new Date().getFullYear()
 
 onMounted(() => {
-  ApiGet('/config/basic').then((resp: any) => {
-    if (resp?.code === 0) site.value = resp.data
-  })
-  ApiGet('/navCategory').then((resp: any) => {
-    if (resp?.code === 0 && Array.isArray(resp.data)) navs.value = resp.data
-  })
+  loadSiteConfig().then(config => { site.value = config })
+  loadNavCategories().then(categories => { navs.value = categories })
 })
 </script>
 

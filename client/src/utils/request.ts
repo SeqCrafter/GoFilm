@@ -49,59 +49,54 @@ const finishProgress = () => {
   }, 180)
 }
 
-const http = (options: any) => {
-  return new Promise((resolve, reject) => {
-    const service = axios.create({
-      baseURL: `/api`,
-      timeout: 80000,
-    })
+const service = axios.create({
+  baseURL: `/api`,
+  timeout: 80000,
+})
 
-    // 请求拦截
-    service.interceptors.request.use((config: any) => {
-      startProgress()
-      const token = getToken()
-      if (token && token.value.length > 0) {
-        config.headers[token.key] = token.value
-      }
-      return config
-    }, (error) => {
-      finishProgress()
-      return Promise.reject(error)
-    })
+// 请求拦截
+service.interceptors.request.use((config: any) => {
+  startProgress()
+  const token = getToken()
+  if (token && token.value.length > 0) {
+    config.headers[token.key] = token.value
+  }
+  return config
+}, (error) => {
+  finishProgress()
+  return Promise.reject(error)
+})
 
-    // 响应拦截
-    service.interceptors.response.use((response) => {
-      finishProgress()
-      const token = response.headers['new-token']
-      if (token && token.length > 0) {
-        setToken(token)
-      }
-      return response.data
-    }, (error) => {
-      finishProgress()
-      const status = error?.response?.status
-      const current = router.currentRoute.value
-      const inAdmin = current.path.startsWith('/admin')
-      if (status === 401) {
-        clearAuthToken()
-        toast.error(error.response.data?.msg || '登录信息已失效, 请重新登录')
-        router.replace({ path: inAdmin ? '/admin/login' : '/login', query: { redirect: current.fullPath } })
-      } else if (status === 403) {
-        toast.error(error.response.data?.msg || '无访问权限')
-        if (inAdmin) router.replace({ path: '/admin/login', query: { redirect: current.fullPath } })
-      } else if (status === 409) {
-        toast.warning(error.response.data?.msg || '数据已变化，请刷新后重试')
-      } else {
-        toast.error('服务器繁忙，请稍后再试')
-      }
-      return Promise.reject(error)
-    })
+// 响应拦截
+service.interceptors.response.use((response) => {
+  finishProgress()
+  const token = response.headers['new-token']
+  if (token && token.length > 0) {
+    setToken(token)
+  }
+  return response.data
+}, (error) => {
+  finishProgress()
+  const status = error?.response?.status
+  const current = router.currentRoute.value
+  const inAdmin = current.path.startsWith('/admin')
+  if (status === 401) {
+    clearAuthToken()
+    toast.error(error.response.data?.msg || '登录信息已失效, 请重新登录')
+    router.replace({ path: inAdmin ? '/admin/login' : '/login', query: { redirect: current.fullPath } })
+  } else if (status === 403) {
+    toast.error(error.response.data?.msg || '无访问权限')
+    if (inAdmin) router.replace({ path: '/admin/login', query: { redirect: current.fullPath } })
+  } else if (status === 409) {
+    toast.warning(error.response.data?.msg || '数据已变化，请刷新后重试')
+  } else {
+    toast.error('服务器繁忙，请稍后再试')
+  }
+  return Promise.reject(error)
+})
 
-    service(options)
-        .then((res) => resolve(res))
-        .catch((err) => reject(err))
-  })
-}
+
+const http = (options: any): Promise<unknown> => service(options)
 
 const ApiGet = (url: string, params?: any) => http({ url, method: 'get', params })
 const ApiPost = (url: string, data?: any) => http({ url, method: 'post', data })

@@ -150,6 +150,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiGet } from '@/utils/request'
+import { loadSiteConfig, loadNavCategories } from '@/utils/siteConfig'
 import { authState, clearAuthToken, getToken, setToken, setUser } from '@/utils/token'
 import { toast } from '@/utils/toast'
 import SearchDialog from './SearchDialog.vue'
@@ -215,12 +216,8 @@ onMounted(() => {
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKey)
-  ApiGet('/config/basic').then((resp: any) => {
-    if (resp?.code === 0) site.value = resp.data
-  })
-  ApiGet('/navCategory').then((resp: any) => {
-    if (resp?.code === 0 && Array.isArray(resp.data)) navs.value = resp.data
-  })
+  loadSiteConfig().then(config => { site.value = config })
+  loadNavCategories().then(categories => { navs.value = categories })
   // 有 token 时刷新一次用户信息(角色可能已变更)
   // 静默请求, token 失效时只清理本地登录态, 不弹提示也不跳转
   const token = getToken()

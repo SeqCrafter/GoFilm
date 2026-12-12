@@ -227,3 +227,34 @@ func ReplaceBasicDetailPic(d *MovieBasicInfo) {
 	f := GetFileInfoByRid(d.Id)
 	d.Picture = f.Link
 }
+
+// 列表共用一次主站配置查询；同一影片有多张封面时沿用 First 的最小主键规则。
+func replaceListPictures(movies []MovieDetail) {
+	if len(movies) == 0 {
+		return
+	}
+	masters := GetCollectSourceListByGrade(MasterCollect)
+	if len(masters) == 0 || !masters[0].SyncPictures {
+		return
+	}
+	mids := make([]int64, 0, len(movies))
+	for _, m := range movies {
+		mids = append(mids, m.Mid)
+	}
+	var files []FileInfo
+	if err := db.Mdb.Select("relevance_id", "link").Where("relevance_id IN ?", mids).Order("id ASC").Find(&files).Error; err != nil {
+		log.Println("批量读取封面失败", err)
+		return
+	}
+	links := make(map[int64]string, len(files))
+	for _, f := range files {
+		if _, ok := links[f.RelevanceId]; !ok {
+			links[f.RelevanceId] = f.Link
+		}
+	}
+	for i, m := range movies {
+		if link, ok := links[m.Mid]; ok {
+			movies[i].Picture = link
+		}
+	}
+}

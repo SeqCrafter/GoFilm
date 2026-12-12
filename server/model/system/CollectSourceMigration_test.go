@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func setupSourceMigrationDB(t *testing.T) {
+func setupSourceMigrationDB(t testing.TB) {
 	t.Helper()
 	oldDB, oldDriver := db.Mdb, db.Driver
 	connection, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "sources.db")), &gorm.Config{})
@@ -176,5 +176,40 @@ func TestJuliangSourceMigrationRejectsCorruptConfig(t *testing.T) {
 	}
 	if KVGet(config.FilmSourceListKey) != "not json" || KVExists(juliangSourceMigrationKey) {
 		t.Fatal("corrupt config modified")
+	}
+}
+
+func TestUpgradeJuliangDefaultOnlyOnce(t *testing.T) {
+	setupSourceMigrationDB(t)
+	if err := KVSet(juliangSourceMigrationKey, "done", 0); err != nil {
+		t.Fatal(err)
+	}
+	sources := []FilmSource{
+		{Id: "main", Name: "主站", Uri: legacyJuliangURL, Grade: MasterCollect, State: true, Interval: 3000, SyncPictures: true},
+		{Id: "slave", Uri: legacyJuliangURL, Grade: SlaveCollect},
+		{Id: "custom", Uri: "https://example.invalid/api", Grade: SlaveCollect},
+	}
+	if err := SaveCollectSourceList(sources); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveCategoryMapping(CategoryMapping{SourceId: "slave"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateJuliangSource(); err != nil {
+		t.Fatal(err)
+	}
+	sources[0].Uri = "https://api.juliang.live/api/provide/vod/from/jlplayer/at/json/"
+	if !reflect.DeepEqual(GetCollectSourceList(), sources) || GetCategoryMapping("slave") == nil {
+		t.Fatal("升级应只修改默认主站地址")
+	}
+	sources[0].Uri = legacyJuliangURL
+	if err := SaveCollectSourceList(sources); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateJuliangSource(); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(GetCollectSourceList(), sources) {
+		t.Fatal("管理员改回的线路不应再次被覆盖")
 	}
 }

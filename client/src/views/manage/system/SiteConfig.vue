@@ -24,7 +24,7 @@
       <UiField label="网站描述">
         <UiInput v-model="site.describe" type="textarea" :rows="2"/>
       </UiField>
-      <UiField label="播放器地址" hint="前台 iframe 播放器地址。含 {url} 占位时按模板替换片源, 只填域名时按 <域名>/parse 拼装; 留空使用内置的巨量播放器">
+      <UiField label="播放器地址" hint="仅用于非 jlplayer 线路。可填域名、以 ?url= 结尾的地址或含 {url} 的模板。留空使用 https://jimaoys99.com/parse?url=">
         <UiInput v-model="site.playerUrl" placeholder="例: https://example.com/parse?url={url}&autoplay=1" clearable/>
       </UiField>
       <UiField label="人机校验站点密钥" hint="Cloudflare Turnstile 的 Site Key, 填写后前台注册页显示人机验证; 与下方私有密钥同时留空即关闭">

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const JuliangAPIURL = "https://api.juliang.live/api/provide/vod/from/jlm3u8/at/json/"
+const JuliangAPIURL = "https://api.juliang.live/api/provide/vod/from/jlplayer/at/json/"
 
 // IsJuliangAPI 按域名识别巨量接口, 不按可任意修改的采集站备注识别。
 func IsJuliangAPI(uri string) bool {
