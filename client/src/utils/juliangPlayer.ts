@@ -51,7 +51,7 @@ export function isJuliangShare(source: string, playFrom: string): boolean {
   }
 }
 
-// 原播放器根据 navigation 创建选集、自动连播开关并查找下一集。
+// 弹幕匹配和封面简介需要当前集的季、集等信息。仅保留当前集，播放器就无其他集可切换或连播。
 // 保留 shareKey，避免播放器再次匹配整部剧；sources 中的所有线路原样保留。
 export function withoutEpisodeNavigation(json: string, source: string): string {
   const boot = JSON.parse(json)
@@ -59,7 +59,12 @@ export function withoutEpisodeNavigation(json: string, source: string): string {
       || !Array.isArray(boot.navigation) || !Array.isArray(boot.sources) || !boot.sources.length) {
     throw new Error('播放器配置与当前剧集不匹配')
   }
-  boot.navigation = []
+  const current = boot.unit && boot.navigation.find((item: { unitId?: string } | null) => item?.unitId === boot.unit)
+  boot.navigation = current ? [current] : []
+  // ONNX Runtime 动态导入 WASM 模块时不会沿用 srcdoc 的 <base>。
+  if (typeof boot.assetBase === 'string' && /^\/(?!\/)/.test(boot.assetBase)) {
+    boot.assetBase = new URL(boot.assetBase, source).href
+  }
   return JSON.stringify(boot).replace(/</g, '\\u003c')
 }
 
@@ -124,8 +129,85 @@ export async function loadJuliangShare(source: string, signal: AbortSignal, seco
   // srcdoc 的相对路径默认指向本站，必须将脚本、样式和接口指回原播放站。
   const base = doc.createElement('base')
   base.href = source
-  // 仅还原 Artplayer 的当前集时间。第三方设置和 sessionStorage 仍局限于沙箱。
   const { resumeKey } = JSON.parse(boot.textContent)
+  // srcdoc 为隔离源。只对当前分享站的已知接口做适配，不改变媒体、CDN 或其他站点的请求。
+  const api = doc.createElement('script')
+  const site = /^jimaoys(95|97|99)\.com$/.exec(new URL(source).hostname)?.[1]
+  const apiBase = site ? new URL('/api/jlplayer/' + site + '/', window.location.origin).href : ''
+  api.textContent = `
+    (() => {
+      // 隔离页的 blob 模块 Worker 可能异步启动失败，弹幕会一直隐藏等待排版结果。
+      // 只让弹幕排版 Worker 使用插件自带的 data URL 回退，保留原排版算法和其他 Worker。
+      const layoutWorkers = new WeakSet()
+      const createURL = URL.createObjectURL
+      window.Blob = new Proxy(Blob, {
+        construct(target, args, ctor) {
+          const blob = Reflect.construct(target, args, ctor)
+          const parts = args[0]
+          if (blob.type.startsWith('text/javascript') && Array.isArray(parts)
+              && parts.some(part => typeof part === 'string' && part.includes('function getDanmuTop('))) {
+            layoutWorkers.add(blob)
+          }
+          return blob
+        }
+      })
+      URL.createObjectURL = function (object) {
+        if (layoutWorkers.has(object)) throw new DOMException('Use danmaku worker fallback', 'NotSupportedError')
+        return createURL.call(URL, object)
+      }
+      const original = window.fetch.bind(window)
+      const apiBase = ${JSON.stringify(apiBase)}
+      const routes = new Map([
+        ['/public/playback/quality-grant', 'quality'],
+        ['/public/playback/quality-windows', 'windows'],
+        ['/open-api/v1/operations/crowd/session', 'crowd'],
+        ['/open-api/v1/operations/crowd/report', 'report'],
+        ['/open-api/v1/analytics/sessions', 'sessions'],
+        ['/open-api/v1/analytics/events', 'events']
+      ])
+      function endpoint(input, method) {
+        if (!apiBase || typeof input !== 'string') return
+        const url = new URL(input, document.baseURI)
+        if (url.origin !== new URL(document.baseURI).origin || url.search) return
+        if (method === 'POST') return routes.get(url.pathname)
+        const prefix = '/public/preview/contents/'
+        if (method === 'GET' && url.pathname.startsWith(prefix)) {
+          const id = url.pathname.slice(prefix.length)
+          if (/^[0-9]{1,20}$/.test(id)) return 'preview/' + id
+        }
+      }
+      window.fetch = (input, init) => {
+        const action = endpoint(input, init?.method || 'GET')
+        if (action) {
+          return original(apiBase + action, {
+            method: init?.method, body: init?.body, signal: init?.signal, keepalive: init?.keepalive,
+            // 质量上报的 JSON Blob 会触发 Vite 拦截的跨域预检。正文保持不变，Go 校验后以 JSON 转发。
+            headers: action === 'windows' ? { 'Content-Type': 'text/plain;charset=UTF-8' } : undefined,
+            credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error'
+          })
+        }
+        // 弹幕接口允许跨域简单请求，正文仍是原始 JSON。
+        if (input === '/danmaku/api/v2/match' && init?.method === 'POST' && typeof init.body === 'string') {
+          const headers = new Headers(init.headers)
+          if (headers.get('content-type') === 'application/json') {
+            headers.set('content-type', 'text/plain;charset=UTF-8')
+            return original(input, { ...init, headers })
+          }
+        }
+        return original(input, init)
+      }
+      if (navigator.sendBeacon) {
+        const beacon = navigator.sendBeacon.bind(navigator)
+        navigator.sendBeacon = (url, body) => {
+          if (endpoint(url, 'POST') !== 'windows') return beacon(url, body)
+          window.fetch(url, { method: 'POST', body, keepalive: true }).catch(() => {})
+          return true
+        }
+      }
+    })()
+  `
+  doc.head.prepend(api)
+  // 仅还原 Artplayer 的当前集时间。第三方设置和 sessionStorage 仍局限于沙箱。
   const resumeId = typeof resumeKey === 'string' ? resumeKey : ''
   const storage = doc.createElement('script')
   storage.textContent = `

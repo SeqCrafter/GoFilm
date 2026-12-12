@@ -1,9 +1,11 @@
 <template>
   <div
       ref="triggerRef"
+      v-bind="$attrs"
       class="ui-control ui-select"
       :class="{ 'is-focus': open, 'is-disabled': disabled, 'ui-select--sm': size === 'sm' }"
       role="combobox"
+      :aria-label="ariaLabel"
       :aria-expanded="open"
       :tabindex="disabled || searchable ? -1 : 0"
       @click="toggle"
@@ -24,6 +26,7 @@
           ref="inputRef"
           v-model="query"
           class="ui-control__native"
+          :aria-label="ariaLabel"
           :placeholder="inputPlaceholder"
           :disabled="disabled"
           @focus="openMenu"
@@ -69,12 +72,16 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 
+// 下拉菜单通过 Teleport 渲染，外部属性应落在 combobox 触发器上。
+defineOptions({ inheritAttrs: false })
+
 /*
   下拉选择: 单选/多选, 本地筛选(filterable), 远程搜索(remote, 防抖后触发 search 事件)
   浮层传送到 body 并按触发器位置 fixed 定位, 放在表格单元格或弹窗内也不会被裁切
 */
 const props = withDefaults(defineProps<{
   modelValue: any
+  ariaLabel?: string
   options: any[]
   labelKey?: string
   valueKey?: string

@@ -64,17 +64,19 @@ test('只处理巨量完整播放页，不改变原 URL 或智能 m3u8 解析', 
   assert.equal(isJuliangShare(url.replace('/s/', '/parse/'), 'jlplayer'), false)
 })
 
-test('只清空选集及连播依赖的 navigation，保留所有线路、当前集与弹幕配置', () => {
+test('仅保留当前集，保留弹幕匹配所需季集信息和全部线路', () => {
   const shareKey = 'a'.repeat(32)
   const page = 'https://jimaoys95.com/s/' + shareKey
   const boot = {
     shareKey, unit: 'ep2', title: '</script>',
-    navigation: [{ unitId: 'ep1' }, { unitId: 'ep2' }, { unitId: 'ep3' }],
+    navigation: [{ unitId: 'ep1' }, { unitId: 'ep2', unitKind: 'EPISODE', seasonNumber: 2, episodeNumber: 7, summary: '本集简介' }, { unitId: 'ep3' }],
     sources: Array.from({ length: 8 }, (_, i) => ({ id: i, url: 'https://media.example/' + i + '?key=x%2By' })),
-    danmaku: { apiBase: '/danmaku' }
+    danmaku: { apiBase: '/danmaku', year: 2026 }
   }
   const result = withoutEpisodeNavigation(JSON.stringify(boot), page)
-  assert.deepEqual(JSON.parse(result), { ...boot, navigation: [] })
+  assert.deepEqual(JSON.parse(result), { ...boot, navigation: [boot.navigation[1]] })
+  const unmatched = withoutEpisodeNavigation(JSON.stringify({ ...boot, unit: 'unknown' }), page)
+  assert.deepEqual(JSON.parse(unmatched).navigation, [])
   assert.ok(!result.includes('</script>'))
   assert.throws(() => withoutEpisodeNavigation(JSON.stringify(boot), page.replace(shareKey, 'b'.repeat(32))))
   assert.throws(() => withoutEpisodeNavigation('{}', page))
@@ -136,4 +138,14 @@ test('仅 jlplayer 直出，其他来源即使使用分享页地址也走配置�
     assert.equal(isJuliangShare(source, from), false)
     assert.equal(buildPlayerUrl(source, from, prefix), prefix + encodeURIComponent(source))
   }
+})
+
+test('完整页将 OCR 模块根路径解析到播放站，保持其他 API 配置不变', () => {
+  const shareKey = 'a'.repeat(32)
+  const page = 'https://jimaoys95.com/s/' + shareKey
+  const boot = { shareKey, navigation: [], sources: [{}], assetBase: '/jl-shield-runtime', apiBase: '/jl-shield-runtime' }
+  const result = JSON.parse(withoutEpisodeNavigation(JSON.stringify(boot), page))
+  assert.deepEqual(result, { ...boot, assetBase: 'https://jimaoys95.com/jl-shield-runtime' })
+  boot.assetBase = 'https://cdn.example/runtime'
+  assert.deepEqual(JSON.parse(withoutEpisodeNavigation(JSON.stringify(boot), page)), boot)
 })

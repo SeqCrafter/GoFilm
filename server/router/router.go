@@ -30,6 +30,8 @@ func SetupRouter() *gin.Engine {
 	api.GET(`/navCategory`, controller.CategoriesInfo)
 	api.GET(`/filmDetail`, controller.FilmDetail)
 	api.GET(`/filmPlayInfo`, controller.FilmPlayInfo)
+	api.GET("/jlplayer/:site/preview/:id", controller.JuliangPlayer)
+	api.POST("/jlplayer/:site/:action", controller.JuliangPlayer)
 	api.GET(`/searchFilm`, controller.SearchFilm)
 	api.GET(`/filmClassify`, controller.FilmClassify)
 	api.GET(`/filmClassifySearch`, controller.FilmTagSearch)
